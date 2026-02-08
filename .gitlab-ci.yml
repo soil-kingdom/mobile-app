@@ -1,0 +1,122 @@
+stages:
+   - 🔄 lint
+   - 🧪 test
+   - 🏗️ build
+   - 🔍 sonar
+   - 🤖 renovate
+   - 🚀 deploy
+
+variables:
+   SONAR_USER_HOME: '${CI_PROJECT_DIR}/.sonar'
+   GIT_DEPTH: '0'
+   CACHE_COMPRESSION_LEVEL: 'fastest'
+   NPM_CONFIG_CACHE: '${CI_PROJECT_DIR}/.npm'
+
+default:
+   artifacts:
+      expire_in: 1 hour
+   tags:
+      - gitlab-runner-02-isima
+
+.node_job:
+   image: node:latest
+   cache:
+      key:
+         files:
+            - package-lock.json
+         prefix: '${CI_COMMIT_REF_SLUG}'
+      paths:
+         - .npm/
+      policy: pull-push
+   before_script:
+      - npm ci --prefer-offline --no-audit
+   rules:
+      - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+lint:
+   extends: .node_job
+   stage: 🔄 lint
+   script:
+      - npx eslint .
+
+test:
+   extends: .node_job
+   stage: 🧪 test
+   script:
+      - npx jest --coverage
+   artifacts:
+      paths:
+         - coverage/
+      expire_in: 1 hour
+      when: always
+
+build:
+   extends: .node_job
+   stage: 🏗️ build
+   script:
+      - npm install -g expo
+      - npx expo prebuild --platform android
+      - npx expo export --platform android
+
+sonar:
+   stage: 🔍 sonar
+   image:
+      name: sonarsource/sonar-scanner-cli:latest
+      entrypoint: ['']
+   cache:
+      key: '${CI_JOB_NAME}'
+      paths:
+         - .sonar/cache
+   script:
+      - sonar-scanner
+   rules:
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+renovate:
+   stage: 🤖 renovate
+   image: ghcr.io/renovatebot/renovate:37
+   variables:
+      RENOVATE_ENDPOINT: $CI_API_V4_URL
+      RENOVATE_PLATFORM: gitlab
+      LOG_LEVEL: info
+   script:
+      - renovate $CI_PROJECT_PATH
+   rules:
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy:
+   image: reactnativecommunity/react-native-android:latest
+   stage: 🚀 deploy
+   cache:
+      key:
+         files:
+            - package-lock.json
+         prefix: '${CI_COMMIT_REF_SLUG}'
+      paths:
+         - .npm/
+      policy: pull
+   script:
+      - npm install -g eas-cli
+      - npm ci --prefer-offline --no-audit
+      - npx expo prebuild --platform android --clean
+      - mkdir -p android/app/src/main/res/xml
+      - |
+         cat > android/app/src/main/res/xml/network_security_config.xml << 'EOF'
+         <?xml version="1.0" encoding="utf-8"?>
+         <network-security-config>
+             <domain-config cleartextTrafficPermitted="true">
+                 <domain includeSubdomains="true">88.208.198.224</domain>
+             </domain-config>
+         </network-security-config>
+         EOF
+      - sed -i 's/<application/<application android:networkSecurityConfig="@xml\/network_security_config"/g' android/app/src/main/AndroidManifest.xml
+      - cd android
+      - ./gradlew assembleRelease
+   artifacts:
+      paths:
+         - android/app/build/outputs/apk/release/app-release.apk
+      expire_in: 1 month
+   when: manual
+   rules:
+      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
