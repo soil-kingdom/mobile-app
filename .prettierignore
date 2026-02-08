@@ -7,3 +7,7 @@ nativewind-env.d.ts
 bun.lock
 ios
 android
+assets/**
+__tests__/**
+coverage
+.idea
