@@ -1,40 +1,22 @@
 import React from 'react';
 import { render } from '@testing-library/react-native';
-import Svg from 'react-native-svg';
+import { Home, Map, Radio, BarChart3, User } from 'lucide-react-native';
 
-import { HomeIcon } from '../components/icons/HomeIcon';
-import { ParametersIcon } from '../components/icons/ParametersIcon';
-import { RoyaumeIcon } from '../components/icons/RoyaumeIcon';
+describe('Lucide Icons', () => {
+   const icons = [
+      { name: 'Home', Component: Home },
+      { name: 'Map', Component: Map },
+      { name: 'Radio', Component: Radio },
+      { name: 'BarChart3', Component: BarChart3 },
+      { name: 'User', Component: User }
+   ];
 
-describe('Icons', () => {
-   it('renders HomeIcon (outlined)', () => {
-      const { UNSAFE_getByType } = render(<HomeIcon filled={false} />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
-   });
-
-   it('renders HomeIcon (filled)', () => {
-      const { UNSAFE_getByType } = render(<HomeIcon filled />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
-   });
-
-   it('renders ParametersIcon (outlined)', () => {
-      const { UNSAFE_getByType } = render(<ParametersIcon filled={false} />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
-   });
-
-   it('renders ParametersIcon (filled)', () => {
-      const { UNSAFE_getByType } = render(<ParametersIcon filled />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
-   });
-
-   it('renders RoyaumeIcon (outlined)', () => {
-      const { UNSAFE_getByType } = render(<RoyaumeIcon filled={false} />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
-   });
-
-   it('renders RoyaumeIcon (filled)', () => {
-      const { UNSAFE_getByType } = render(<RoyaumeIcon filled />);
-      expect(UNSAFE_getByType(Svg)).toBeTruthy();
+   icons.forEach(({ name, Component }) => {
+      it(`renders ${name} icon`, () => {
+         const { toJSON } = render(
+            <Component size={20} color="#10b981" strokeWidth={2} />
+         );
+         expect(toJSON()).toBeTruthy();
+      });
    });
 });
-
