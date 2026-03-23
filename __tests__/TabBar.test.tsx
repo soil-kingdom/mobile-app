@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-import { TabBar } from '../components/TabBar';
+import { TabBar } from '../modules/shared/TabBar';
 import { MOCK_COLORS, TAB_NAMES, TAB_LABELS } from '../testing/tabMocks';
 
 jest.mock('react-native-safe-area-context', () => ({

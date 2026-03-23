@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
-import { TabItem } from '../components/TabItem';
+import { TabItem } from '../modules/shared/TabItem';
 import { MOCK_COLORS, TAB_LABELS } from '../testing/tabMocks';
 
 jest.mock('expo-haptics', () => ({

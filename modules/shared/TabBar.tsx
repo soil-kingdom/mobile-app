@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { useThemeColors } from '../theme';
+import { useThemeColors } from '../../theme';
 import { TabItem } from './TabItem';
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {

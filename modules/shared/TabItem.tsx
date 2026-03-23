@@ -17,7 +17,7 @@ import {
    User,
    type LucideIcon
 } from 'lucide-react-native';
-import { useThemeColors } from '../theme';
+import { useThemeColors } from '../../theme';
 
 const SPRING_CONFIG = { stiffness: 400, damping: 20 };
 const WIGGLE_DEG = 5;

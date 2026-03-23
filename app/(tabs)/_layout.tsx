@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { TabBar } from '../../components/TabBar';
+import { TabBar } from '../../modules/shared/TabBar';
 
 export default function TabLayout() {
    return (
