@@ -1,27 +1,54 @@
-import { createContext, useContext, useMemo } from 'react';
+import {
+   createContext,
+   useContext,
+   useMemo,
+   useState,
+   useCallback
+} from 'react';
 import { useColorScheme } from 'react-native';
 import { lightColors, darkColors, type ThemeColors } from './colors';
+
+type ThemeMode = 'system' | 'light' | 'dark';
 
 interface ThemeContextValue {
    colors: ThemeColors;
    isDark: boolean;
+   mode: ThemeMode;
+   setMode: (mode: ThemeMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
    colors: lightColors,
-   isDark: false
+   isDark: false,
+   mode: 'system',
+   setMode: () => {}
 });
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
-   const scheme = useColorScheme();
-   const isDark = scheme === 'dark';
+interface ThemeProviderProps {
+   children: React.ReactNode;
+   defaultMode?: ThemeMode;
+}
+
+export function ThemeProvider({
+   children,
+   defaultMode = 'system'
+}: ThemeProviderProps) {
+   const systemScheme = useColorScheme();
+   const [mode, setModeState] = useState<ThemeMode>(defaultMode);
+
+   const setMode = useCallback((m: ThemeMode) => setModeState(m), []);
+
+   const isDark =
+      mode === 'dark' || (mode === 'system' && systemScheme === 'dark');
 
    const value = useMemo<ThemeContextValue>(
       () => ({
          colors: isDark ? darkColors : lightColors,
-         isDark
+         isDark,
+         mode,
+         setMode
       }),
-      [isDark]
+      [isDark, mode, setMode]
    );
 
    return (
@@ -35,4 +62,9 @@ export function useThemeColors(): ThemeColors {
 
 export function useIsDark(): boolean {
    return useContext(ThemeContext).isDark;
+}
+
+export function useThemeMode() {
+   const { mode, setMode } = useContext(ThemeContext);
+   return { mode, setMode };
 }
