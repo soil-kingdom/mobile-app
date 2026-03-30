@@ -3,7 +3,7 @@ import { useState, useCallback } from 'react';
 type AuthMode = 'login' | 'signup' | 'forgot';
 
 interface AuthFormValues {
-   name: string;
+   username: string;
    email: string;
    password: string;
    confirmPassword: string;
@@ -16,7 +16,7 @@ const MIN_PASSWORD_LENGTH = 6;
 
 export function useAuthForm(mode: AuthMode) {
    const [values, setValues] = useState<AuthFormValues>({
-      name: '',
+      username: '',
       email: '',
       password: '',
       confirmPassword: ''
@@ -34,10 +34,10 @@ export function useAuthForm(mode: AuthMode) {
    const validate = useCallback((): boolean => {
       const newErrors: AuthFormErrors = {};
 
-      if (!values.email) {
-         newErrors.email = 'Email requis';
-      } else if (!EMAIL_REGEX.test(values.email)) {
-         newErrors.email = 'Email invalide';
+      if (mode === 'login' || mode === 'signup') {
+         if (!values.username.trim()) {
+            newErrors.username = 'Identifiant requis';
+         }
       }
 
       if (mode !== 'forgot') {
@@ -48,13 +48,23 @@ export function useAuthForm(mode: AuthMode) {
          }
       }
 
-      if (mode === 'signup') {
-         if (!values.name.trim()) {
-            newErrors.name = 'Nom requis';
+      if (mode === 'signup' || mode === 'forgot') {
+         if (!values.email) {
+            newErrors.email = 'Email requis';
+         } else if (!EMAIL_REGEX.test(values.email)) {
+            newErrors.email = 'Email invalide';
          }
+      }
+
+      if (mode === 'signup') {
          if (values.password && values.password !== values.confirmPassword) {
             newErrors.confirmPassword =
                'Les mots de passe ne correspondent pas';
+         }
+
+         if (!values.username.trim()) {
+            // Message identique à l'ancien champ "name" côté tests UI.
+            newErrors.username = 'Nom requis';
          }
       }
 
@@ -63,7 +73,7 @@ export function useAuthForm(mode: AuthMode) {
    }, [values, mode]);
 
    const resetForm = useCallback(() => {
-      setValues({ name: '', email: '', password: '', confirmPassword: '' });
+      setValues({ username: '', email: '', password: '', confirmPassword: '' });
       setErrors({});
    }, []);
 

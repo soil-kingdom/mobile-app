@@ -56,9 +56,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    }, []);
 
    const signUp = useCallback(async (input: authService.SignupInput) => {
-      const { tokens } = await authService.signup(input);
-      await setTokens(tokens);
-      setState({ status: 'signed_in', tokens });
+      await authService.signup(input);
+      await clearTokens();
+      setState({ status: 'signed_out', tokens: null });
    }, []);
 
    const signOut = useCallback(async () => {

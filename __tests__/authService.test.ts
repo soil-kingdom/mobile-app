@@ -23,12 +23,12 @@ describe('authService', () => {
          });
 
          const result = await login({
-            email: 'user@test.com',
+            username: 'user@test.com',
             password: 'secret123'
          });
 
          expect(mockPost).toHaveBeenCalledWith(
-            '/auth/user/login',
+            '/user/login',
             expect.any(URLSearchParams),
             { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
          );
@@ -56,12 +56,12 @@ describe('authService', () => {
          });
 
          const result = await signup({
-            name: 'Jean Dupont',
+            username: 'Jean Dupont',
             email: 'jean@test.com',
             password: 'pass123'
          });
 
-         expect(mockPost).toHaveBeenCalledWith('/auth/register', {
+         expect(mockPost).toHaveBeenCalledWith('/user/register', {
             username: 'Jean Dupont',
             email: 'jean@test.com',
             password: 'pass123'

@@ -23,11 +23,11 @@ export default function Signup() {
       setSubmitError(null);
       try {
          await signUp({
-            name: values.name,
+            username: values.username,
             email: values.email,
             password: values.password
          });
-         router.replace('/(tabs)');
+         router.replace('/(auth)/login');
       } catch {
          setSubmitError(
             'Impossible de créer le compte. Vérifiez vos informations.'
@@ -46,9 +46,9 @@ export default function Signup() {
             icon={UserIcon}
             label="Nom complet"
             placeholder="Jean Dupont"
-            value={values.name}
-            onChangeText={t => setField('name', t)}
-            error={errors.name}
+            value={values.username}
+            onChangeText={t => setField('username', t)}
+            error={errors.username}
          />
 
          <AuthInput

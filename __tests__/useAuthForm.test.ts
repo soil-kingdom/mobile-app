@@ -12,14 +12,15 @@ describe('useAuthForm', () => {
          });
 
          expect(valid!).toBe(false);
-         expect(result.current.errors.email).toBe('Email requis');
+         expect(result.current.errors.username).toBe('Identifiant requis');
          expect(result.current.errors.password).toBe('Mot de passe requis');
       });
 
-      it('fails validation with invalid email', () => {
+      it('ignores email field in login mode', () => {
          const { result } = renderHook(() => useAuthForm('login'));
 
          act(() => {
+            result.current.setField('username', 'test_user');
             result.current.setField('email', 'bad-email');
             result.current.setField('password', '123456');
          });
@@ -27,14 +28,14 @@ describe('useAuthForm', () => {
             result.current.validate();
          });
 
-         expect(result.current.errors.email).toBe('Email invalide');
+         expect(result.current.errors).toEqual({});
       });
 
       it('fails validation with short password', () => {
          const { result } = renderHook(() => useAuthForm('login'));
 
          act(() => {
-            result.current.setField('email', 'test@test.com');
+            result.current.setField('username', 'test_user');
             result.current.setField('password', '123');
          });
          act(() => {
@@ -48,7 +49,7 @@ describe('useAuthForm', () => {
          const { result } = renderHook(() => useAuthForm('login'));
 
          act(() => {
-            result.current.setField('email', 'test@test.com');
+            result.current.setField('username', 'test_user');
             result.current.setField('password', '123456');
          });
 
@@ -75,14 +76,14 @@ describe('useAuthForm', () => {
             result.current.validate();
          });
 
-         expect(result.current.errors.name).toBe('Nom requis');
+         expect(result.current.errors.username).toBe('Nom requis');
       });
 
       it('fails validation when passwords do not match', () => {
          const { result } = renderHook(() => useAuthForm('signup'));
 
          act(() => {
-            result.current.setField('name', 'Jean');
+            result.current.setField('username', 'Jean');
             result.current.setField('email', 'test@test.com');
             result.current.setField('password', '123456');
             result.current.setField('confirmPassword', '654321');
@@ -100,7 +101,7 @@ describe('useAuthForm', () => {
          const { result } = renderHook(() => useAuthForm('signup'));
 
          act(() => {
-            result.current.setField('name', 'Jean Dupont');
+            result.current.setField('username', 'Jean Dupont');
             result.current.setField('email', 'jean@test.com');
             result.current.setField('password', '123456');
             result.current.setField('confirmPassword', '123456');
@@ -140,12 +141,12 @@ describe('useAuthForm', () => {
          act(() => {
             result.current.validate();
          });
-         expect(result.current.errors.email).toBe('Email requis');
+         expect(result.current.errors.username).toBe('Identifiant requis');
 
          act(() => {
-            result.current.setField('email', 'a');
+            result.current.setField('username', 'a');
          });
-         expect(result.current.errors.email).toBeUndefined();
+         expect(result.current.errors.username).toBeUndefined();
       });
    });
 
@@ -154,14 +155,14 @@ describe('useAuthForm', () => {
          const { result } = renderHook(() => useAuthForm('login'));
 
          act(() => {
-            result.current.setField('email', 'test@test.com');
+            result.current.setField('username', 'test_user');
             result.current.validate();
          });
          act(() => {
             result.current.resetForm();
          });
 
-         expect(result.current.values.email).toBe('');
+         expect(result.current.values.username).toBe('');
          expect(result.current.errors).toEqual({});
       });
    });

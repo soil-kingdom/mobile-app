@@ -37,14 +37,14 @@ function TestConsumer() {
          <Pressable
             testID="sign-in"
             onPress={() =>
-               auth.signIn({ email: 'a@b.com', password: 'pwd' })
+               auth.signIn({ username: 'a@b.com', password: 'pwd' })
             }
          />
          <Pressable
             testID="sign-up"
             onPress={() =>
                auth.signUp({
-                  name: 'Test',
+                  username: 'Test',
                   email: 'a@b.com',
                   password: 'pwd'
                })
@@ -127,7 +127,7 @@ describe('AuthContext', () => {
 
       await waitFor(() => {
          expect(mockLogin).toHaveBeenCalledWith({
-            email: 'a@b.com',
+            username: 'a@b.com',
             password: 'pwd'
          });
          expect(mockSetTokens).toHaveBeenCalledWith({

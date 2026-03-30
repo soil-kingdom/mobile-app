@@ -16,12 +16,12 @@ type CreateUserResponseDto = {
 };
 
 export type LoginInput = {
-   email: string;
+   username: string;
    password: string;
 };
 
 export type SignupInput = {
-   name: string;
+   username: string;
    email: string;
    password: string;
 };
@@ -35,16 +35,12 @@ function toTokens(data: {
 
 export async function login(input: LoginInput): Promise<AuthTokens> {
    const body = new URLSearchParams();
-   body.append('username', input.email);
+   body.append('username', input.username);
    body.append('password', input.password);
 
-   const res = await client.post<UserLoginResponseDto>(
-      '/auth/user/login',
-      body,
-      {
-         headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
-      }
-   );
+   const res = await client.post<UserLoginResponseDto>('/user/login', body, {
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+   });
    return toTokens(res.data);
 }
 
@@ -52,8 +48,8 @@ export async function signup(input: SignupInput): Promise<{
    tokens: AuthTokens;
    user: { uuid: string; username: string; email: string };
 }> {
-   const res = await client.post<CreateUserResponseDto>('/auth/register', {
-      username: input.name,
+   const res = await client.post<CreateUserResponseDto>('/user/register', {
+      username: input.username,
       email: input.email,
       password: input.password
    });

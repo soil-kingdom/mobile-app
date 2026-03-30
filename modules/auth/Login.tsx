@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Mail, Lock } from 'lucide-react-native';
+import { User as UserIcon, Lock } from 'lucide-react-native';
 import { useThemeColors } from '../../theme';
 import { useAuthForm } from './hooks/useAuthForm';
 import { AuthScreenLayout } from './components/AuthScreenLayout';
@@ -22,7 +22,7 @@ export default function Login() {
       setIsLoading(true);
       setSubmitError(null);
       try {
-         await signIn({ email: values.email, password: values.password });
+         await signIn({ username: values.username, password: values.password });
          router.replace('/(tabs)');
       } catch {
          setSubmitError(
@@ -39,13 +39,13 @@ export default function Login() {
          subtitle="Connectez-vous pour accéder à votre jardin"
       >
          <AuthInput
-            icon={Mail}
-            label="Email"
-            placeholder="vous@exemple.com"
-            value={values.email}
-            onChangeText={t => setField('email', t)}
-            error={errors.email}
-            keyboardType="email-address"
+            icon={UserIcon}
+            label="Username"
+            placeholder="votre_identifiant"
+            value={values.username}
+            onChangeText={t => setField('username', t)}
+            error={errors.username}
+            keyboardType="default"
          />
 
          <AuthInput
