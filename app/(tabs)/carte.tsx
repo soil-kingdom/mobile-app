@@ -1,27 +1,5 @@
-import { Text, View, StyleSheet } from 'react-native';
-import { useThemeColors } from '../../theme';
+import KingdomScreen from '@/modules/kingdom/KingdomScreen';
 
 export default function CarteScreen() {
-   const colors = useThemeColors();
-
-   return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-         <Text style={[styles.title, { color: colors.textPrimary }]}>
-            Carte
-         </Text>
-      </View>
-   );
+   return <KingdomScreen />;
 }
-
-const styles = StyleSheet.create({
-   container: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center'
-   },
-   title: {
-      fontSize: 32,
-      fontWeight: 'bold',
-      marginBottom: 16
-   }
-});

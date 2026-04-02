@@ -8,9 +8,11 @@ stages:
 
 variables:
    SONAR_USER_HOME: '${CI_PROJECT_DIR}/.sonar'
-   GIT_DEPTH: '0'
+   GIT_DEPTH: '1'
    CACHE_COMPRESSION_LEVEL: 'fastest'
    NPM_CONFIG_CACHE: '${CI_PROJECT_DIR}/.npm'
+   NODE_OPTIONS: '--max-old-space-size=2048'
+   npm_config_registry: 'https://registry.npmjs.org/'
 
 default:
    artifacts:
@@ -19,7 +21,7 @@ default:
       - gitlab-runner-02-isima
 
 .node_job:
-   image: node:latest
+   image: node:20-alpine
    cache:
       key:
          files:
@@ -29,7 +31,13 @@ default:
          - .npm/
       policy: pull-push
    before_script:
+      - npm cache clean --force
+      - rm -rf /tmp/* /var/tmp/* ~/.cache ~/.npm
       - npm ci --prefer-offline --no-audit
+   after_script:
+      - rm -rf node_modules/.cache node_modules/.bin
+      - npm cache clean --force
+      - rm -rf /tmp/*
    rules:
       - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
       - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -55,9 +63,9 @@ build:
    extends: .node_job
    stage: 🏗️ build
    script:
-      - npm install -g expo
       - npx expo prebuild --platform android
       - npx expo export --platform android
+      - rm -rf node_modules
 
 sonar:
    stage: 🔍 sonar
@@ -96,8 +104,10 @@ deploy:
       paths:
          - .npm/
       policy: pull
+   before_script:
+      - rm -rf /tmp/* /var/tmp/* ~/.cache ~/.npm
+      - npm cache clean --force
    script:
-      - npm install -g eas-cli
       - npm ci --prefer-offline --no-audit
       - npx expo prebuild --platform android --clean
       - mkdir -p android/app/src/main/res/xml
@@ -113,6 +123,7 @@ deploy:
       - sed -i 's/<application/<application android:networkSecurityConfig="@xml\/network_security_config"/g' android/app/src/main/AndroidManifest.xml
       - cd android
       - ./gradlew assembleRelease
+      - rm -rf /tmp/* ~/.cache ~/.npm
    artifacts:
       paths:
          - android/app/build/outputs/apk/release/app-release.apk
