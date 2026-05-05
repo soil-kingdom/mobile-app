@@ -18,7 +18,7 @@ default:
    artifacts:
       expire_in: 1 hour
    tags:
-      - gitlab-runner-02-isima
+      - gitlab-runner-03-isima
 
 .node_job:
    image: node:20-alpine

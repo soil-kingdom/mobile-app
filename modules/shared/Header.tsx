@@ -6,10 +6,11 @@ import { useThemeColors } from '../../theme';
 interface HeaderProps {
    title: string;
    subtitle: string;
+   back?: ReactNode;
    action?: ReactNode;
 }
 
-export function Header({ title, subtitle, action }: HeaderProps) {
+export function Header({ title, subtitle, back, action }: HeaderProps) {
    const colors = useThemeColors();
 
    return (
@@ -23,6 +24,12 @@ export function Header({ title, subtitle, action }: HeaderProps) {
          end={{ x: 1, y: 1 }}
          style={styles.container}
       >
+         {back ? (
+            <View style={styles.backRow}>
+               <View style={styles.backContainer}>{back}</View>
+            </View>
+         ) : null}
+
          <View style={styles.contentRow}>
             <View style={styles.textBlock}>
                <Text style={[styles.title, { color: colors.background }]}>
@@ -70,6 +77,13 @@ const styles = StyleSheet.create({
 		height: 128,
 		borderRadius: 999,
 		opacity: 0.9
+	},
+	backRow: {
+		zIndex: 1,
+		marginBottom: 12
+	},
+	backContainer: {
+		flexShrink: 0
 	},
 	contentRow: {
 		zIndex: 1,

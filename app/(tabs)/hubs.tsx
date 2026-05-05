@@ -1,25 +1,5 @@
-import { Text, View, StyleSheet } from 'react-native';
-import { useThemeColors } from '../../theme';
+import HubsScreenView from "../../modules/hubs/HubsScreen";
 
 export default function HubsScreen() {
-   const colors = useThemeColors();
-
-   return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-         <Text style={[styles.title, { color: colors.textPrimary }]}>Hubs</Text>
-      </View>
-   );
+   return <HubsScreenView/>;
 }
-
-const styles = StyleSheet.create({
-   container: {
-      flex: 1,
-      justifyContent: 'center',
-      alignItems: 'center'
-   },
-   title: {
-      fontSize: 32,
-      fontWeight: 'bold',
-      marginBottom: 16
-   }
-});
