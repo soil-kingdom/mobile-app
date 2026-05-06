@@ -1,3 +1,8 @@
+include:
+  - project: 'soil-kingdom/cicd-common'
+    file: '/templates/sonar.yml'
+    ref: master
+
 stages:
    - 🔄 lint
    - 🧪 test
@@ -7,8 +12,6 @@ stages:
    - 🚀 deploy
 
 variables:
-   SONAR_USER_HOME: '${CI_PROJECT_DIR}/.sonar'
-   GIT_DEPTH: '1'
    CACHE_COMPRESSION_LEVEL: 'fastest'
    NPM_CONFIG_CACHE: '${CI_PROJECT_DIR}/.npm'
    NODE_OPTIONS: '--max-old-space-size=2048'
@@ -68,18 +71,7 @@ build:
       - rm -rf node_modules
 
 sonar:
-   stage: 🔍 sonar
-   image:
-      name: sonarsource/sonar-scanner-cli:latest
-      entrypoint: ['']
-   cache:
-      key: '${CI_JOB_NAME}'
-      paths:
-         - .sonar/cache
-   script:
-      - sonar-scanner
-   rules:
-      - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+   extends: .sonar
 
 renovate:
    stage: 🤖 renovate
