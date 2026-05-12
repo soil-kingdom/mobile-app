@@ -1,31 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useThemeColors } from '@/theme';
+import type { KingdomMapProps, LatLng } from './KingdomMapTypes';
+
+export type { KingdomSensor } from './KingdomMapTypes';
 
 type LeafletModule = typeof import('leaflet');
-
-interface LatLng {
-   latitude: number;
-   longitude: number;
-}
-
-export interface KingdomSensor {
-   id: string;
-   name: string;
-   position: LatLng;
-   plantType?: string;
-   humidity?: number;
-   ph?: number;
-}
-
-interface KingdomMapProps {
-   sensors: KingdomSensor[];
-   center?: LatLng;
-   zoomDelta?: number;
-   isAddMode?: boolean;
-   onSelectSensor?: (id: string) => void;
-   onAddPoint?: (position: LatLng) => void;
-}
 
 const DEFAULT_CENTER: LatLng = {
    latitude: 48.8566,

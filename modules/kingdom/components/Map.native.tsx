@@ -1,34 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, UrlTile } from 'react-native-maps';
 import { useThemeColors } from '@/theme';
+import type { KingdomMapProps, LatLng } from './KingdomMapTypes';
 
-interface LatLng {
-   latitude: number;
-   longitude: number;
-}
+export type { KingdomSensor } from './KingdomMapTypes';
 
 interface Region extends LatLng {
    latitudeDelta: number;
    longitudeDelta: number;
-}
-
-export interface KingdomSensor {
-   id: string;
-   name: string;
-   position: LatLng;
-   plantType?: string;
-   humidity?: number;
-   ph?: number;
-}
-
-interface KingdomMapProps {
-   sensors: KingdomSensor[];
-   center?: LatLng;
-   zoomDelta?: number;
-   isAddMode?: boolean;
-   onSelectSensor?: (id: string) => void;
-   onAddPoint?: (position: LatLng) => void;
 }
 
 const DEFAULT_CENTER: LatLng = {
@@ -106,8 +86,13 @@ export function KingdomMap({
             initialRegion={initialRegion}
             onPress={handleMapPress}
             showsCompass
-            showsUserLocation
+            mapType="none"
          >
+            <UrlTile
+               urlTemplate="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+               maximumZ={19}
+               flipY={false}
+            />
             {sensors.map(sensor => (
                <Marker
                   key={sensor.id}

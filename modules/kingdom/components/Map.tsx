@@ -1,5 +1,4 @@
-// Fallback bridge for environments that do not apply platform resolution.
-// Native is the safest default because it does not depend on browser globals.
-export { KingdomMap } from './Map.native';
-export { default } from './Map.native';
-export type { KingdomSensor } from './Map.native';
+// Metro picks `Map.android.tsx` / `Map.web.tsx` / `Map.native.tsx` before this file.
+// This barrel is mainly for shared types and TypeScript fallback.
+export type { KingdomSensor, KingdomMapProps } from './KingdomMapTypes';
+export { KingdomMap, default } from './Map.native';
