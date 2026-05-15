@@ -80,12 +80,12 @@ describe('authService', () => {
    });
 
    describe('logout', () => {
-      it('calls POST /auth/logout', async () => {
+      it('calls POST /user/logout', async () => {
          mockPost.mockResolvedValue(undefined);
 
          await logout();
 
-         expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+         expect(mockPost).toHaveBeenCalledWith('/user/logout');
       });
    });
 });

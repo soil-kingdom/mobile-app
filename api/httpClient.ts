@@ -33,7 +33,7 @@ async function refreshAccessToken(): Promise<string | null> {
 
       try {
          const res = await axios.post<RefreshResponse>(
-            `${API_BASE_URL}/auth/refresh`,
+            `${API_BASE_URL}/user/refresh`,
             { refresh_token: tokens.refreshToken } satisfies RefreshRequest,
             { timeout: 20_000 }
          );

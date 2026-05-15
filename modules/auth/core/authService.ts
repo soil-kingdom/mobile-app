@@ -65,5 +65,5 @@ export async function signup(input: SignupInput): Promise<{
 }
 
 export async function logout(): Promise<void> {
-   await client.post('/auth/logout');
+   await client.post('/user/logout');
 }
