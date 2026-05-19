@@ -9,18 +9,13 @@ interface LatLng {
    longitude: number;
 }
 
-export interface KingdomSensor {
-   id: string;
-   name: string;
-   position: LatLng;
-   plantType?: string;
-   humidity?: number;
-   ph?: number;
-}
+export type { KingdomSensorBean as KingdomSensor } from '../beans/KingdomSensor';
+import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 interface KingdomMapProps {
-   sensors: KingdomSensor[];
+   sensors: KingdomSensorBean[];
    center?: LatLng;
+   selectedSensorId?: string | null;
    zoomDelta?: number;
    isAddMode?: boolean;
    onSelectSensor?: (id: string) => void;
@@ -39,6 +34,7 @@ let leafletCssLoaded = false;
 export function KingdomMap({
    sensors,
    center,
+   selectedSensorId,
    zoomDelta,
    isAddMode = false,
    onSelectSensor,
@@ -144,13 +140,14 @@ export function KingdomMap({
       markersRef.current = [];
 
       sensors.forEach(sensor => {
+         const isSelected = selectedSensorId === sensor.id;
          const marker = leaflet.circleMarker(
             [sensor.position.latitude, sensor.position.longitude],
             {
-               radius: 12,
+               radius: isSelected ? 14 : 12,
                color: '#ffffff',
-               weight: 2,
-               fillColor: colors.brand.primary,
+               weight: isSelected ? 3 : 2,
+               fillColor: isSelected ? '#0ea5e9' : colors.brand.primary,
                fillOpacity: 1
             }
          );
@@ -164,9 +161,12 @@ export function KingdomMap({
          });
 
          marker.addTo(mapRef.current);
+         if (isSelected) {
+            marker.openTooltip();
+         }
          markersRef.current.push(marker);
       });
-   }, [colors.brand.primary, onSelectSensor, sensors]);
+   }, [colors.brand.primary, onSelectSensor, selectedSensorId, sensors]);
 
    return (
       <View

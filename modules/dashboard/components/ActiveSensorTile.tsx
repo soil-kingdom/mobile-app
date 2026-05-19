@@ -1,22 +1,18 @@
 import { Droplets } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import type { ActiveSensorBean } from '../beans/ActiveSensor';
 
 interface ActiveSensorTileProps {
-   sensorName: string;
-   plantName: string;
+   sensor: ActiveSensorBean;
    onPress?: () => void;
 }
 
-const MOCK_HUMIDITY = 62;
-const MOCK_PH = 6.6;
-
 export function ActiveSensorTile({
-   sensorName,
-   plantName,
+   sensor,
    onPress
 }: ActiveSensorTileProps) {
-   const firstLetter = sensorName.trim().charAt(0).toUpperCase() || '?';
+   const firstLetter = sensor.name.trim().charAt(0).toUpperCase() || '?';
 
    return (
       <Pressable
@@ -36,19 +32,19 @@ export function ActiveSensorTile({
 
                <View style={styles.headerTextWrapper}>
                   <Text numberOfLines={1} style={styles.sensorName}>
-                     {sensorName}
+                     {sensor.name}
                   </Text>
                   <Text numberOfLines={1} style={styles.plantName}>
-                     {plantName}
+                     {sensor.plantType}
                   </Text>
                </View>
             </View>
 
             <View style={styles.metricsRow}>
                <Droplets size={14} color="#3b82f6" />
-               <Text style={styles.metricText}>{MOCK_HUMIDITY}%</Text>
+               <Text style={styles.metricText}>{sensor.humidity}%</Text>
                <Text style={styles.separator}>•</Text>
-               <Text style={styles.metricText}>pH {MOCK_PH}</Text>
+               <Text style={styles.metricText}>pH {sensor.ph}</Text>
             </View>
          </View>
       </Pressable>
@@ -61,12 +57,14 @@ const styles = StyleSheet.create({
       overflow: 'hidden',
       padding: 16,
       borderRadius: 16,
-      backgroundColor: 'rgba(255, 255, 255, 0.85)',
-      shadowColor: '#000000',
+      backgroundColor: '#ffffff',
+      borderWidth: 1,
+      borderColor: '#f1f5f9',
+      shadowColor: '#0f172a',
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.12,
-      shadowRadius: 16,
-      elevation: 5
+      shadowOpacity: 0.08,
+      shadowRadius: 14,
+      elevation: 4
    },
    cardPressed: {
       opacity: 0.95,

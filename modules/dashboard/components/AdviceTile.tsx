@@ -1,31 +1,18 @@
 import { Sparkles } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import type { AdviceBean } from '../beans/Advice';
 
 interface AdviceTileProps {
-   title?: string;
-   items?: string[];
+   advice: AdviceBean;
 }
 
-const defaultItems = [
-   "Arrosez vos tomates tot le matin pour eviter l'evaporation",
-   "Votre pelouse pourrait beneficier d'un apport en azote",
-   'Le pH de vos roses est optimal pour la floraison'
-];
-
-export function AdviceTile({
-   title = 'Conseils du jour',
-   items = defaultItems
-}: AdviceTileProps) {
+export function AdviceTile({ advice }: AdviceTileProps) {
    return (
       <LinearGradient
-         colors={[
-            'rgba(236, 253, 245, 0.92)',
-            'rgba(204, 251, 241, 0.85)',
-            'rgba(220, 252, 231, 0.92)'
-         ]}
+         colors={['#ecfdf5', '#d1fae5']}
          start={{ x: 0, y: 0 }}
-         end={{ x: 1, y: 1 }}
+         end={{ x: 1, y: 0 }}
          style={styles.card}
       >
          <View style={styles.contentRow}>
@@ -41,9 +28,9 @@ export function AdviceTile({
             </View>
 
             <View style={styles.mainContent}>
-               <Text style={styles.title}>{title}</Text>
+               <Text style={styles.title}>{advice.title}</Text>
                <View style={styles.list}>
-                  {items.map(item => (
+                  {advice.items.map(item => (
                      <View key={item} style={styles.listItem}>
                         <View style={styles.bullet} />
                         <Text style={styles.itemText}>{item}</Text>
@@ -62,12 +49,13 @@ const styles = StyleSheet.create({
       overflow: 'hidden',
       padding: 20,
       borderRadius: 16,
-      borderWidth: 0,
-      shadowColor: '#000000',
+      borderWidth: 1,
+      borderColor: '#c7f9df',
+      shadowColor: '#0f172a',
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.14,
-      shadowRadius: 18,
-      elevation: 6
+      shadowOpacity: 0.08,
+      shadowRadius: 14,
+      elevation: 4
    },
    contentRow: {
       zIndex: 1,

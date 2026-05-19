@@ -1,5 +1,5 @@
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Droplets, Leaf, TestTube } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { Header } from '../shared/Header';
@@ -7,17 +7,17 @@ import { useThemeColors } from '../../theme';
 import { SensorTile } from './components/SensorTile';
 import { AdviceTile } from './components/AdviceTile';
 import { ActiveSensorTile } from './components/ActiveSensorTile';
+import { getDashboard } from './services/DashboardService';
+import type { DashboardBean } from './beans/Dashboard';
 
 export default function Dashboard() {
    const colors = useThemeColors();
    const router = useRouter();
-   const avgHumidity = 62;
-   const avgNitrogen = 38;
-   const activeSensors = [
-      { id: 'sensor-1', name: 'Capteur Nord', plantType: 'Tomates' },
-      { id: 'sensor-2', name: 'Capteur Serre', plantType: 'Basilic' },
-      { id: 'sensor-3', name: 'Capteur Est', plantType: 'Roses' }
-   ];
+   const [dashboard, setDashboard] = useState<DashboardBean | null>(null);
+
+   useEffect(() => {
+      void getDashboard().then(setDashboard);
+   }, []);
 
    const onNavigate = (screen: 'kingdom' | 'history') => {
       if (screen === 'kingdom') {
@@ -31,7 +31,10 @@ export default function Dashboard() {
    return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
          <View style={styles.headerWrapper}>
-            <Header title="Mon Jardin" subtitle="3 capteurs actifs" />
+            <Header
+               title={dashboard?.gardenName ?? 'Mon Jardin'}
+               subtitle={`${dashboard?.activeSensorsCount ?? 0} capteurs actifs`}
+            />
          </View>
 
          <ScrollView
@@ -40,50 +43,35 @@ export default function Dashboard() {
             showsVerticalScrollIndicator={false}
          >
             <View style={styles.tilesRow}>
-               <View style={styles.tileItem}>
-                  <SensorTile
-                     iconBgColor={colors.sensors.humidity}
-                     icon={<Droplets size={22} color={colors.background} />}
-                     title="Humidite"
-                     value={`${avgHumidity}%`}
-                     footer={getStatusBadge(avgHumidity, [50, 70])}
-                  />
-               </View>
+               {dashboard?.metrics[0] ? (
+                  <View style={styles.tileItem}>
+                     <SensorTile metric={dashboard.metrics[0]} />
+                  </View>
+               ) : null}
 
-               <View style={styles.tileItem}>
-                  <SensorTile
-                     iconBgColor={colors.sensors.nitrogen}
-                     icon={<Leaf size={22} color={colors.background} />}
-                     title="Azote"
-                     value={`${avgNitrogen} ppm`}
-                     footer={getStatusBadge(avgNitrogen, [30, 60])}
-                  />
-               </View>
+               {dashboard?.metrics[1] ? (
+                  <View style={styles.tileItem}>
+                     <SensorTile metric={dashboard.metrics[1]} />
+                  </View>
+               ) : null}
 
-               <View style={styles.tileItem}>
-                  <SensorTile
-                     iconBgColor={colors.sensors.potassium}
-                     icon={<TestTube size={22} color={colors.background} />}
-                     title="pH"
-                     value="6.6"
-                     footer={getStatusBadge(6.6, [6.0, 7.0])}
-                  />
-               </View>
+               {dashboard?.metrics[2] ? (
+                  <View style={styles.tileItem}>
+                     <SensorTile metric={dashboard.metrics[2]} />
+                  </View>
+               ) : null}
             </View>
 
             <View style={styles.adviceWrapper}>
-               <AdviceTile />
+               {dashboard?.advice ? <AdviceTile advice={dashboard.advice} /> : null}
             </View>
 
             <View style={styles.activeSensorsWrapper}>
                <Text style={styles.activeSensorsTitle}>Capteurs actifs</Text>
                <View style={styles.activeSensorsGrid}>
-                  {activeSensors.map(sensor => (
+                  {(dashboard?.activeSensors ?? []).map(sensor => (
                      <View key={sensor.id} style={styles.activeSensorItem}>
-                        <ActiveSensorTile
-                           sensorName={sensor.name}
-                           plantName={sensor.plantType}
-                        />
+                        <ActiveSensorTile sensor={sensor} />
                      </View>
                   ))}
                </View>
@@ -118,48 +106,6 @@ export default function Dashboard() {
                </Pressable>
             </View>
          </ScrollView>
-      </View>
-   );
-}
-
-function getStatusBadge(value: number, ideal: [number, number]) {
-   if (value < ideal[0]) {
-      return <StatusBadge label="Bas" variant="low" />;
-   }
-
-   if (value > ideal[1]) {
-      return <StatusBadge label="Eleve" variant="high" />;
-   }
-
-   return <StatusBadge label="Optimal" variant="optimal" />;
-}
-
-function StatusBadge({
-   label,
-   variant
-}: {
-   label: string;
-   variant: 'low' | 'high' | 'optimal';
-}) {
-   return (
-      <View
-         style={[
-            styles.badge,
-            variant === 'low' && styles.badgeLow,
-            variant === 'high' && styles.badgeHigh,
-            variant === 'optimal' && styles.badgeOptimal
-         ]}
-      >
-         <Text
-            style={[
-               styles.badgeText,
-               variant === 'low' && styles.badgeTextLow,
-               variant === 'high' && styles.badgeTextHigh,
-               variant === 'optimal' && styles.badgeTextOptimal
-            ]}
-         >
-            {label}
-         </Text>
       </View>
    );
 }
@@ -258,36 +204,5 @@ const styles = StyleSheet.create({
       fontSize: 14,
       fontWeight: '600',
       color: '#44403c'
-   },
-   badge: {
-      paddingHorizontal: 10,
-      paddingVertical: 4,
-      borderRadius: 999,
-      borderWidth: 1
-   },
-   badgeText: {
-      fontSize: 12,
-      fontWeight: '600'
-   },
-   badgeLow: {
-      backgroundColor: '#fff7ed',
-      borderColor: '#fed7aa'
-   },
-   badgeTextLow: {
-      color: '#c2410c'
-   },
-   badgeHigh: {
-      backgroundColor: '#fef2f2',
-      borderColor: '#fecaca'
-   },
-   badgeTextHigh: {
-      color: '#b91c1c'
-   },
-   badgeOptimal: {
-      backgroundColor: '#ecfdf5',
-      borderColor: '#a7f3d0'
-   },
-   badgeTextOptimal: {
-      color: '#047857'
    }
 });

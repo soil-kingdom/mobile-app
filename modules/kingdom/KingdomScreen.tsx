@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useThemeColors } from '@/theme';
 import {
    StyleSheet,
@@ -10,65 +10,111 @@ import {
 } from 'react-native';
 import { Search, Locate } from 'lucide-react-native';
 import { Header } from '../shared/Header';
-import { StatsTile } from './components/StatsTile';
 import { ActiveSensorTile } from '../dashboard/components/ActiveSensorTile';
+import { getKingdomSensors } from './services/KingdomService';
+import type { KingdomSensorBean } from './beans/KingdomSensor';
+import * as Location from 'expo-location';
 
-import KingdomMap, { type KingdomSensor } from './components/Map';
+import KingdomMap from './components/Map';
 
-const INITIAL_SENSORS: KingdomSensor[] = [
-   {
-      id: 's1',
-      name: 'Tomate',
-      plantType: 'Solanacée',
-      position: { latitude: 48.8569, longitude: 2.3524 },
-      humidity: 64,
-      ph: 6.4
-   },
-   {
-      id: 's2',
-      name: 'Basilic',
-      plantType: 'Herbacée',
-      position: { latitude: 48.8564, longitude: 2.3519 },
-      humidity: 58,
-      ph: 6.8
-   }
-];
+const DEFAULT_LOCATION = {
+   latitude: 48.8566,
+   longitude: 2.3522
+};
 
 export default function KingdomScreen() {
    const colors = useThemeColors();
    const [searchQuery, setSearchQuery] = useState('');
    const [isSearching, setIsSearching] = useState(false);
-   const [sensors, setSensors] = useState<KingdomSensor[]>(INITIAL_SENSORS);
+   const [isLocating, setIsLocating] = useState(false);
+   const [sensors, setSensors] = useState<KingdomSensorBean[]>([]);
    const [selectedSensorId, setSelectedSensorId] = useState<string | null>(
       null
    );
+   const [mapCenter, setMapCenter] = useState(DEFAULT_LOCATION);
+
+   useEffect(() => {
+      void getKingdomSensors().then(setSensors);
+   }, []);
 
    const averageHumidity =
       sensors.length > 0
          ? Math.round(
-              sensors.reduce((sum, sensor) => sum + (sensor.humidity ?? 0), 0) /
-                 sensors.length
-           )
+            sensors.reduce((sum, sensor) => sum + (sensor.humidity ?? 0), 0) /
+            sensors.length
+         )
          : 0;
 
    const averagePh =
       sensors.length > 0
          ? (
-              sensors.reduce((sum, sensor) => sum + (sensor.ph ?? 0), 0) /
-              sensors.length
-           ).toFixed(1)
+            sensors.reduce((sum, sensor) => sum + (sensor.ph ?? 0), 0) /
+            sensors.length
+         ).toFixed(1)
          : '0';
 
    const handleSearch = () => {
+      if (!searchQuery || searchQuery.trim().length === 0) return;
       setIsSearching(true);
-      // Placeholder search simulation until API/geocoder integration.
-      setTimeout(() => setIsSearching(false), 600);
+
+      const query = encodeURIComponent(searchQuery.trim());
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${query}`;
+
+      void fetch(url, {
+         headers: {
+            'Accept-Language': 'fr',
+            'User-Agent': 'soil-kingdom-mobile-app'
+         }
+      })
+         .then(res => res.json())
+         .then((data: any) => {
+            if (Array.isArray(data) && data.length > 0) {
+               const first = data[0];
+               const lat = parseFloat(first.lat);
+               const lon = parseFloat(first.lon);
+               if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                  setMapCenter({ latitude: lat, longitude: lon });
+               }
+            }
+         })
+         .catch(() => {
+            // ignore network errors for now
+         })
+         .finally(() => setIsSearching(false));
    };
 
-   const handleGeolocate = () => {};
+   const handleGeolocate = async () => {
+      setIsLocating(true);
+      try {
+         const { status } = await Location.requestForegroundPermissionsAsync();
+         if (status !== 'granted') {
+            setMapCenter(DEFAULT_LOCATION);
+            setIsLocating(false);
+            return;
+         }
+            const getPosPromise = Location.getCurrentPositionAsync({
+               accuracy: Location.Accuracy.Highest
+            });
+
+            const timeoutPromise = new Promise<never>((_, reject) =>
+               setTimeout(() => reject(new Error('timeout')), 8000)
+            );
+
+            const pos = (await Promise.race([getPosPromise, timeoutPromise])) as Location.LocationObject;
+            setMapCenter({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+      } catch (err) {
+         setMapCenter(DEFAULT_LOCATION);
+      } finally {
+         setIsLocating(false);
+      }
+   };
 
    const handleSelectSensor = (id: string) => {
       setSelectedSensorId(id);
+      const selected = sensors.find(sensor => sensor.id === id);
+      if (selected) {
+         setMapCenter(selected.position);
+      }
    };
 
    return (
@@ -121,49 +167,21 @@ export default function KingdomScreen() {
                   onPress={handleGeolocate}
                   style={[
                      styles.geolocateButton,
-                     { borderColor: colors.border }
+                     { borderColor: colors.border },
+                     isLocating && styles.disabledButton
                   ]}
+                  disabled={isLocating}
                >
                   <Locate size={20} color={colors.brand.primary} />
                </Pressable>
             </View>
 
-            <KingdomMap sensors={sensors} onSelectSensor={handleSelectSensor} />
-
-            {selectedSensorId ? (
-               <Text
-                  style={[
-                     styles.selectionHint,
-                     { color: colors.textSecondary }
-                  ]}
-               >
-                  Capteur sélectionné: {selectedSensorId}
-               </Text>
-            ) : null}
-
-            <View style={styles.statsGrid}>
-               <View style={styles.statsItem}>
-                  <StatsTile
-                     value={sensors.length}
-                     title="Capteurs"
-                     color="#059669"
-                  />
-               </View>
-               <View style={styles.statsItem}>
-                  <StatsTile
-                     value={`${averageHumidity}%`}
-                     title="Humidite moy."
-                     color="#2563eb"
-                  />
-               </View>
-               <View style={styles.statsItem}>
-                  <StatsTile
-                     value={averagePh}
-                     title="pH moyen"
-                     color="#0f766e"
-                  />
-               </View>
-            </View>
+            <KingdomMap
+               sensors={sensors}
+               center={mapCenter}
+               selectedSensorId={selectedSensorId}
+               onSelectSensor={handleSelectSensor}
+            />
 
             <View style={styles.activeSensorsSection}>
                <Text
@@ -196,8 +214,12 @@ export default function KingdomScreen() {
                      {sensors.map(sensor => (
                         <View key={sensor.id} style={styles.sensorGridItem}>
                            <ActiveSensorTile
-                              sensorName={sensor.name}
-                              plantName={sensor.plantType || 'Plante'}
+                              sensor={{
+                                 ...sensor,
+                                 plantType: sensor.plantType || 'Plante',
+                                 humidity: sensor.humidity ?? 0,
+                                 ph: sensor.ph ?? 0
+                              }}
                               onPress={() => handleSelectSensor(sensor.id)}
                            />
                         </View>

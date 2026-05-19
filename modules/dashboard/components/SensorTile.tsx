@@ -1,24 +1,19 @@
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { Droplets, Leaf, TestTube } from 'lucide-react-native';
+import type { SensorMetricBean, SensorMetricVariant } from '../beans/SensorMetric';
+import { StatusBadge } from './StatusBadge';
 
 interface SensorTileProps {
-   iconBgColor: string;
-   icon: ReactNode;
-   title: string;
-   value: string | number;
-   footer?: ReactNode;
+   metric: SensorMetricBean;
 }
 
-export function SensorTile({
-   iconBgColor,
-   icon,
-   title,
-   value,
-   footer
-}: SensorTileProps) {
-   const gradientColors = createGradientColors(iconBgColor);
+export function SensorTile({ metric }: SensorTileProps) {
+   const gradientColors = createGradientColors(metric.iconBgColor);
    const shadowColor = gradientColors[0];
+   const icon = renderIcon(metric.iconKey);
+   const badge = getStatusBadge(metric.rawValue, metric.idealRange);
 
    return (
       <View style={styles.card}>
@@ -33,12 +28,35 @@ export function SensorTile({
             </LinearGradient>
          </View>
 
-         <Text style={styles.title}>{title}</Text>
-         <Text style={styles.value}>{value}</Text>
+         <Text style={styles.title}>{metric.title}</Text>
+         <Text style={styles.value}>{metric.value}</Text>
 
-         {footer ? <View style={styles.footer}>{footer}</View> : null}
+         <View style={styles.footer}>{badge}</View>
       </View>
    );
+}
+
+function renderIcon(iconKey: SensorMetricVariant): ReactNode {
+   switch (iconKey) {
+      case 'humidity':
+         return <Droplets size={22} color="#ffffff" />;
+      case 'nitrogen':
+         return <Leaf size={22} color="#ffffff" />;
+      case 'ph':
+         return <TestTube size={22} color="#ffffff" />;
+   }
+}
+
+function getStatusBadge(value: number, ideal: [number, number]) {
+   if (value < ideal[0]) {
+      return <StatusBadge label="Bas" variant="low" />;
+   }
+
+   if (value > ideal[1]) {
+      return <StatusBadge label="Eleve" variant="high" />;
+   }
+
+   return <StatusBadge label="Optimal" variant="optimal" />;
 }
 
 function createGradientColors(color: string): [string, string] {
@@ -80,12 +98,14 @@ const styles = StyleSheet.create({
       borderRadius: 16,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: 'rgba(255, 255, 255, 0.85)',
-      shadowColor: '#000',
+      backgroundColor: '#ffffff',
+      borderWidth: 1,
+      borderColor: '#f1f5f9',
+      shadowColor: '#0f172a',
       shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.12,
-      shadowRadius: 18,
-      elevation: 6
+      shadowOpacity: 0.08,
+      shadowRadius: 14,
+      elevation: 4
    },
    iconShadow: {
       marginBottom: 18,

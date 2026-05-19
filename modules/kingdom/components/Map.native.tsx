@@ -1,30 +1,20 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import React, { useMemo } from 'react';
+import { StyleSheet, View, Platform } from 'react-native';
 import { useThemeColors } from '@/theme';
+import WebView from 'react-native-webview';
+
+export type { KingdomSensorBean as KingdomSensor } from '../beans/KingdomSensor';
+import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 interface LatLng {
    latitude: number;
    longitude: number;
 }
 
-interface Region extends LatLng {
-   latitudeDelta: number;
-   longitudeDelta: number;
-}
-
-export interface KingdomSensor {
-   id: string;
-   name: string;
-   position: LatLng;
-   plantType?: string;
-   humidity?: number;
-   ph?: number;
-}
-
 interface KingdomMapProps {
-   sensors: KingdomSensor[];
+   sensors: KingdomSensorBean[];
    center?: LatLng;
+   selectedSensorId?: string | null;
    zoomDelta?: number;
    isAddMode?: boolean;
    onSelectSensor?: (id: string) => void;
@@ -36,101 +26,122 @@ const DEFAULT_CENTER: LatLng = {
    longitude: 2.3522
 };
 
-const DEFAULT_DELTA = {
-   latitudeDelta: 0.01,
-   longitudeDelta: 0.01
-};
+function buildHtml(
+   sensors: KingdomSensorBean[],
+   center?: LatLng,
+   selectedSensorId?: string | null
+) {
+   const safeSensors = JSON.stringify(sensors).replace(/</g, '\\u003c');
+   const safeCenter = JSON.stringify(center ?? DEFAULT_CENTER).replace(/</g, '\\u003c');
+   const safeSelectedSensorId = JSON.stringify(selectedSensorId ?? null).replace(
+      /</g,
+      '\\u003c'
+   );
+
+   return `
+<!doctype html>
+<html>
+  <head>
+    <meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+      html,body,#map { height: 100%; margin:0; padding:0 }
+      .marker-label{color:#fff;font-weight:700}
+    </style>
+  </head>
+  <body>
+    <div id="map"></div>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+      const sensors = ${safeSensors};
+      const center = ${safeCenter};
+      const selectedSensorId = ${safeSelectedSensorId};
+      const map = L.map('map').setView([center.latitude, center.longitude], 16);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+
+      const markers = {};
+      sensors.forEach(s => {
+            const isSelected = selectedSensorId && selectedSensorId === s.id;
+        const m = L.circleMarker([s.position.latitude, s.position.longitude], {
+               radius: isSelected ? 13 : 10,
+          color: '#ffffff',
+               weight: isSelected ? 3 : 2,
+               fillColor: isSelected ? '#0ea5e9' : '#059669',
+          fillOpacity: 1
+        }).addTo(map);
+        m.bindTooltip(s.name, { direction: 'top', offset: [0, -12] });
+        m.on('click', () => {
+          window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', id: s.id }));
+        });
+        markers[s.id] = m;
+
+            if (isSelected) {
+               m.openTooltip();
+            }
+      });
+
+      map.on('click', (e) => {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapClick', lat: e.latlng.lat, lng: e.latlng.lng }));
+      });
+    </script>
+  </body>
+</html>
+`;
+}
 
 export function KingdomMap({
    sensors,
    center,
-   zoomDelta,
-   isAddMode = false,
+   selectedSensorId,
    onSelectSensor,
    onAddPoint
 }: KingdomMapProps) {
    const colors = useThemeColors();
-   const mapRef = useRef<MapView | null>(null);
 
-   const initialRegion = useMemo<Region>(() => {
-      const target = center ?? sensors[0]?.position ?? DEFAULT_CENTER;
-      const delta = zoomDelta ?? DEFAULT_DELTA.latitudeDelta;
+   const html = useMemo(
+      () => buildHtml(sensors, center, selectedSensorId),
+      [sensors, center, selectedSensorId]
+   );
 
-      return {
-         latitude: target.latitude,
-         longitude: target.longitude,
-         latitudeDelta: delta,
-         longitudeDelta: delta
-      };
-   }, [center, sensors, zoomDelta]);
-
-   useEffect(() => {
-      if (!mapRef.current || !center) {
-         return;
+   const handleMessage = (event: any) => {
+      try {
+         const data = JSON.parse(event.nativeEvent.data);
+         if (data?.type === 'select' && data.id) {
+            onSelectSensor?.(data.id);
+         } else if (data?.type === 'mapClick' && data.lat && data.lng) {
+            onAddPoint?.({ latitude: data.lat, longitude: data.lng });
+         }
+      } catch (e) {
+         // ignore
       }
-
-      const delta = zoomDelta ?? DEFAULT_DELTA.latitudeDelta;
-      mapRef.current.animateToRegion(
-         {
-            latitude: center.latitude,
-            longitude: center.longitude,
-            latitudeDelta: delta,
-            longitudeDelta: delta
-         },
-         250
-      );
-   }, [center, zoomDelta]);
-
-   const handleMapPress = (event: any) => {
-      if (!isAddMode || !onAddPoint) {
-         return;
-      }
-
-      onAddPoint(event.nativeEvent.coordinate);
    };
 
    return (
       <View
          style={[
             styles.card,
-            {
-               backgroundColor: colors.background,
-               borderColor: colors.border,
-               shadowColor: '#000000'
-            }
+            { backgroundColor: colors.background, borderColor: colors.border }
          ]}
+         // Capture touch events so parent ScrollView doesn't steal gestures
+         onStartShouldSetResponder={() => true}
+         onMoveShouldSetResponder={() => true}
+         onResponderTerminationRequest={() => false}
       >
-         <MapView
-            ref={mapRef}
+         <WebView
+            originWhitelist={["*"]}
+            source={{ html }}
             style={styles.map}
-            initialRegion={initialRegion}
-            onPress={handleMapPress}
-            showsCompass
-            showsUserLocation
-         >
-            {sensors.map(sensor => (
-               <Marker
-                  key={sensor.id}
-                  coordinate={sensor.position}
-                  onPress={() => onSelectSensor?.(sensor.id)}
-                  tracksViewChanges={false}
-               >
-                  <View
-                     style={[
-                        styles.marker,
-                        {
-                           backgroundColor: colors.brand.primary,
-                           borderColor: colors.background
-                        }
-                     ]}
-                  >
-                     <Text style={styles.markerLabel}>
-                        {sensor.name.trim().charAt(0).toUpperCase() || 'S'}
-                     </Text>
-                  </View>
-               </Marker>
-            ))}
-         </MapView>
+            onMessage={handleMessage}
+            javaScriptEnabled
+            domStorageEnabled
+            allowFileAccess
+            allowUniversalAccessFromFileURLs
+            // allow nested scrolling on Android so map can pan inside ScrollView
+            nestedScrollEnabled={true}
+         />
       </View>
    );
 }
@@ -149,20 +160,8 @@ const styles = StyleSheet.create({
    },
    map: {
       width: '100%',
-      height: 500
-   },
-   marker: {
-      width: 38,
-      height: 38,
-      borderRadius: 19,
-      borderWidth: 2,
-      alignItems: 'center',
-      justifyContent: 'center'
-   },
-   markerLabel: {
-      color: '#ffffff',
-      fontWeight: '700',
-      fontSize: 14
+      height: 500,
+      backgroundColor: Platform.OS === 'android' ? '#eeeeee' : undefined
    }
 });
 
