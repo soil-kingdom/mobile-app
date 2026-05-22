@@ -26,12 +26,16 @@ export async function getKingdomSensors(): Promise<KingdomSensorBean[]> {
 
 // Simulate API call with fallback to mock data
 
-export async function getKingdomSensorsFromServer(): Promise<KingdomSensorBean[]> {
+export async function getKingdomSensorsFromServer(): Promise<
+   KingdomSensorBean[]
+> {
    const response = await client.get<KingdomSensorBean[]>('/kingdom');
    return response.data;
 }
 
-export async function getKingdomSensorsFromServerWithFallback(): Promise<KingdomSensorBean[]> {
+export async function getKingdomSensorsFromServerWithFallback(): Promise<
+   KingdomSensorBean[]
+> {
    try {
       return await getKingdomSensorsFromServer();
    } catch {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useThemeColors } from '@/theme';
+import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 type LeafletModule = typeof import('leaflet');
 
@@ -10,7 +11,6 @@ interface LatLng {
 }
 
 export type { KingdomSensorBean as KingdomSensor } from '../beans/KingdomSensor';
-import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 interface KingdomMapProps {
    sensors: KingdomSensorBean[];

@@ -63,7 +63,9 @@ export default function Dashboard() {
             </View>
 
             <View style={styles.adviceWrapper}>
-               {dashboard?.advice ? <AdviceTile advice={dashboard.advice} /> : null}
+               {dashboard?.advice ? (
+                  <AdviceTile advice={dashboard.advice} />
+               ) : null}
             </View>
 
             <View style={styles.activeSensorsWrapper}>

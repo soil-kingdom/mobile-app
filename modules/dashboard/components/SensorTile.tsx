@@ -2,7 +2,10 @@ import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Droplets, Leaf, TestTube } from 'lucide-react-native';
-import type { SensorMetricBean, SensorMetricVariant } from '../beans/SensorMetric';
+import type {
+   SensorMetricBean,
+   SensorMetricVariant
+} from '../beans/SensorMetric';
 import { StatusBadge } from './StatusBadge';
 
 interface SensorTileProps {

@@ -1,26 +1,27 @@
 import type { ExpoConfig } from 'expo/config';
 
 const googleMapsApiKey = process.env.GOOGLE_MAPS_API_KEY;
-const androidConfig: ExpoConfig['android'] & { usesCleartextTraffic: boolean } = {
-   adaptiveIcon: {
-      backgroundColor: '#8AAF92',
-      foregroundImage: './assets/images/android-icon-foreground.png',
-      backgroundImage: './assets/images/android-icon-background.png',
-      monochromeImage: './assets/images/android-icon-monochrome.png'
-   },
-   permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
-   config: googleMapsApiKey
-      ? {
-           googleMaps: {
-              apiKey: googleMapsApiKey
+const androidConfig: ExpoConfig['android'] & { usesCleartextTraffic: boolean } =
+   {
+      adaptiveIcon: {
+         backgroundColor: '#8AAF92',
+         foregroundImage: './assets/images/android-icon-foreground.png',
+         backgroundImage: './assets/images/android-icon-background.png',
+         monochromeImage: './assets/images/android-icon-monochrome.png'
+      },
+      permissions: ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
+      config: googleMapsApiKey
+         ? {
+              googleMaps: {
+                 apiKey: googleMapsApiKey
+              }
            }
-        }
-      : undefined,
-   edgeToEdgeEnabled: true,
-   predictiveBackGestureEnabled: false,
-   usesCleartextTraffic: true,
-   package: 'com.anonymous.soilkingdommobileapp'
-};
+         : undefined,
+      edgeToEdgeEnabled: true,
+      predictiveBackGestureEnabled: false,
+      usesCleartextTraffic: true,
+      package: 'com.anonymous.soilkingdommobileapp'
+   };
 
 const config: ExpoConfig = {
    name: 'soil-kingdom-mobile-app',
@@ -33,6 +34,7 @@ const config: ExpoConfig = {
    newArchEnabled: true,
    ios: {
       supportsTablet: true,
+      bundleIdentifier: 'com.anonymous.soilkingdommobileapp',
       infoPlist: {
          NSAppTransportSecurity: {
             NSAllowsArbitraryLoads: true

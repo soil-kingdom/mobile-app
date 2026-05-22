@@ -2,9 +2,9 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, Platform } from 'react-native';
 import { useThemeColors } from '@/theme';
 import WebView from 'react-native-webview';
+import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 export type { KingdomSensorBean as KingdomSensor } from '../beans/KingdomSensor';
-import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
 interface LatLng {
    latitude: number;
@@ -32,11 +32,13 @@ function buildHtml(
    selectedSensorId?: string | null
 ) {
    const safeSensors = JSON.stringify(sensors).replace(/</g, '\\u003c');
-   const safeCenter = JSON.stringify(center ?? DEFAULT_CENTER).replace(/</g, '\\u003c');
-   const safeSelectedSensorId = JSON.stringify(selectedSensorId ?? null).replace(
+   const safeCenter = JSON.stringify(center ?? DEFAULT_CENTER).replace(
       /</g,
       '\\u003c'
    );
+   const safeSelectedSensorId = JSON.stringify(
+      selectedSensorId ?? null
+   ).replace(/</g, '\\u003c');
 
    return `
 <!doctype html>
@@ -131,7 +133,7 @@ export function KingdomMap({
          onResponderTerminationRequest={() => false}
       >
          <WebView
-            originWhitelist={["*"]}
+            originWhitelist={['*']}
             source={{ html }}
             style={styles.map}
             onMessage={handleMessage}

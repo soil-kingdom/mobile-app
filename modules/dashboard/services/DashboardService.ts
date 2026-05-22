@@ -44,16 +44,33 @@ const DASHBOARD_MOCK: DashboardBean = {
       ]
    },
    activeSensors: [
-      { id: 'sensor-1', name: 'Capteur Nord', plantType: 'Tomates', humidity: 62, ph: 6.6 },
-      { id: 'sensor-2', name: 'Capteur Serre', plantType: 'Basilic', humidity: 62, ph: 6.6 },
-      { id: 'sensor-3', name: 'Capteur Est', plantType: 'Roses', humidity: 62, ph: 6.6 }
+      {
+         id: 'sensor-1',
+         name: 'Capteur Nord',
+         plantType: 'Tomates',
+         humidity: 62,
+         ph: 6.6
+      },
+      {
+         id: 'sensor-2',
+         name: 'Capteur Serre',
+         plantType: 'Basilic',
+         humidity: 62,
+         ph: 6.6
+      },
+      {
+         id: 'sensor-3',
+         name: 'Capteur Est',
+         plantType: 'Roses',
+         humidity: 62,
+         ph: 6.6
+      }
    ]
 };
 
 export async function getDashboard(): Promise<DashboardBean> {
    return Promise.resolve(DASHBOARD_MOCK);
 }
-
 
 // Simulate API call with fallback to mock data
 type DashboardResponseDto = DashboardBean;

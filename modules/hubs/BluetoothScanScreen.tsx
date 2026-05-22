@@ -1,187 +1,349 @@
-import { useState, useEffect } from "react";
-import { useThemeColors } from "@/theme";
-import { View, Pressable, StyleSheet } from "react-native";
-import { ChevronLeft } from "lucide-react-native";
-import { Header } from "../shared/Header";
-import { BluetoothScanningScreen } from "./components/BluetoothScanningScreen";
-import { BluetoothConnectingScreen } from "./components/BluetoothConnectingScreen";
-import { BluetoothConfirmingScreen } from "./components/BluetoothConfirmingScreen";
+import { ChevronLeft } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+   PermissionsAndroid,
+   Platform,
+   Pressable,
+   StyleSheet,
+   View
+} from 'react-native';
+import { BleManager, State } from 'react-native-ble-plx';
+
+import { useThemeColors } from '@/theme';
+
+import { Header } from '../shared/Header';
+import { BluetoothConfirmingScreen } from './components/BluetoothConfirmingScreen';
+import { BluetoothConnectingScreen } from './components/BluetoothConnectingScreen';
+import { BluetoothScanningScreen } from './components/BluetoothScanningScreen';
+import { registerHub } from './core/hubApi';
+import {
+   HUB_BLE_LOCAL_NAME_PREFIX,
+   HUB_BLE_STATUS
+} from './core/hubBleConstants';
+import { HubBleSession, openHubSession } from './core/hubBleClient';
 
 interface BluetoothDevice {
-    id: string;
-    name: string;
-    rssi: number;
-    uuid?: string;
+   id: string;
+   name: string;
+   rssi: number;
+   boardId?: string;
 }
 
 interface Hub {
-    id: string;
-    name: string;
-    status: 'online' | 'offline' | 'error';
-    wifiConnected: boolean;
-    wifiSSID?: string;
-    lastUpdate: Date;
+   id: string;
+   name: string;
+   status: 'online' | 'offline' | 'error';
+   wifiConnected: boolean;
+   wifiSSID?: string;
+   lastUpdate: Date;
 }
 
 type ScreenState = 'scanning' | 'connecting' | 'confirming';
 
 interface BluetoothScanScreenProps {
-    onBack: () => void;
-    onSelectDevice: (hub: Hub) => void;
+   onBack: () => void;
+   onSelectDevice: (hub: Hub) => void;
 }
 
-export function BluetoothScanScreen({ onBack, onSelectDevice }: BluetoothScanScreenProps) {
-    const colors = useThemeColors();
-    const [screenState, setScreenState] = useState<ScreenState>('scanning');
-    const [isScanning, setIsScanning] = useState(false);
-    const [devices, setDevices] = useState<BluetoothDevice[]>([]);
-    const [selectedDevice, setSelectedDevice] = useState<BluetoothDevice | null>(null);
-    const [error, setError] = useState<string | null>(null);
+async function requestBluetoothPermissionsAndroid(): Promise<
+   { ok: true } | { ok: false; reason: string }
+> {
+   if (Platform.OS !== 'android') return { ok: true };
 
-    const startScan = () => {
-        setIsScanning(true);
-        setDevices([]);
-        setError(null);
-        setScreenState('scanning');
+   const permissions = [
+      PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+      PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+   ].filter(Boolean) as unknown as string[];
 
-        const mockDevices: BluetoothDevice[] = [
-            { id: "BLE-001", name: "SoilHub-A7F3", rssi: -45 },
-            { id: "BLE-002", name: "SoilHub-B2E9", rssi: -67 },
-            { id: "BLE-003", name: "SoilHub-C1D4", rssi: -82 },
-        ];
+   const results = await PermissionsAndroid.requestMultiple(permissions as any);
 
-        let foundDevices: BluetoothDevice[] = [];
+   const denied = Object.entries(results)
+      .filter(([, value]) => value !== PermissionsAndroid.RESULTS.GRANTED)
+      .map(([key]) => key);
 
-        mockDevices.forEach((device, index) => {
-            setTimeout(() => {
-                foundDevices = [...foundDevices, device];
-                setDevices([...foundDevices]);
+   if (denied.length > 0) {
+      return {
+         ok: false,
+         reason: `Permissions Bluetooth refusées: ${denied.join(', ')}`
+      };
+   }
+   return { ok: true };
+}
 
-                if (index === mockDevices.length - 1) {
-                    setTimeout(() => setIsScanning(false), 500);
-                }
-            }, (index + 1) * 1000);
-        });
-    };
+export function BluetoothScanScreen({
+   onBack,
+   onSelectDevice
+}: BluetoothScanScreenProps) {
+   const colors = useThemeColors();
+   const [screenState, setScreenState] = useState<ScreenState>('scanning');
+   const [isScanning, setIsScanning] = useState(false);
+   const [devices, setDevices] = useState<BluetoothDevice[]>([]);
+   const [selectedDevice, setSelectedDevice] = useState<BluetoothDevice | null>(
+      null
+   );
+   const [session, setSession] = useState<HubBleSession | null>(null);
+   const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        startScan();
-    }, []);
+   const bleManager = useMemo(() => new BleManager(), []);
+   const scanTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const handleSelectDevice = (device: BluetoothDevice) => {
-        setSelectedDevice(device);
-        setScreenState('connecting');
-        setError(null);
+   const stopScan = useCallback(() => {
+      if (scanTimeoutRef.current) {
+         clearTimeout(scanTimeoutRef.current);
+         scanTimeoutRef.current = null;
+      }
+      try {
+         bleManager.stopDeviceScan();
+      } catch {
+         // no-op
+      } finally {
+         setIsScanning(false);
+      }
+   }, [bleManager]);
 
-        // Simulate connection
-        setTimeout(() => {
-            const uuid = `${device.id}-${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
-            setSelectedDevice({ ...device, uuid });
+   const startScan = useCallback(async () => {
+      stopScan();
+      setIsScanning(true);
+      setDevices([]);
+      setError(null);
+      setScreenState('scanning');
+
+      const perm = await requestBluetoothPermissionsAndroid();
+      if (!perm.ok) {
+         setError(perm.reason);
+         setIsScanning(false);
+         return;
+      }
+
+      const currentState = await bleManager.state();
+      if (currentState !== State.PoweredOn) {
+         setError(
+            'Bluetooth désactivé. Active le Bluetooth puis relance le scan.'
+         );
+         setIsScanning(false);
+         return;
+      }
+
+      const seen = new Map<string, BluetoothDevice>();
+
+      bleManager.startDeviceScan(
+         null,
+         { allowDuplicates: false },
+         (scanError, device) => {
+            if (scanError) {
+               setError(scanError.message);
+               stopScan();
+               return;
+            }
+            if (!device) return;
+
+            const advertisedName = device.name ?? device.localName ?? '';
+            if (!advertisedName.startsWith(HUB_BLE_LOCAL_NAME_PREFIX)) return;
+
+            const rssi = typeof device.rssi === 'number' ? device.rssi : -999;
+            const uiDevice: BluetoothDevice = {
+               id: device.id,
+               name: advertisedName,
+               rssi
+            };
+            const prev = seen.get(uiDevice.id);
+            if (!prev || uiDevice.rssi > prev.rssi) {
+               seen.set(uiDevice.id, uiDevice);
+               setDevices(
+                  Array.from(seen.values()).sort((a, b) => b.rssi - a.rssi)
+               );
+            }
+         }
+      );
+
+      scanTimeoutRef.current = setTimeout(() => stopScan(), 10_000);
+   }, [bleManager, stopScan]);
+
+   useEffect(() => {
+      startScan();
+      return () => {
+         stopScan();
+         // Best-effort: drop any lingering BLE link before tearing the
+         // manager down.
+         if (session) void session.disconnect();
+         bleManager.destroy();
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
+
+   // Reset to the scanning screen without immediately re-starting a scan.
+   // Calling startScan() here would wipe the error message we just set.
+   const showErrorOnScanScreen = (message: string) => {
+      setError(message);
+      setSelectedDevice(null);
+      setIsScanning(false);
+      setScreenState('scanning');
+   };
+
+   const handleSelectDevice = (device: BluetoothDevice) => {
+      setSelectedDevice(device);
+      setScreenState('connecting');
+      setError(null);
+      stopScan();
+
+      void (async () => {
+         try {
+            const connected = await bleManager.connectToDevice(device.id, {
+               timeout: 12_000
+            });
+            const newSession = await openHubSession(bleManager, connected);
+
+            setSession(newSession);
+            setSelectedDevice({ ...device, boardId: newSession.boardId });
             setScreenState('confirming');
-        }, 2500);
-    };
+         } catch (e) {
+            console.warn('[hub] connect / openHubSession failed', e);
+            const message =
+               e instanceof Error
+                  ? `Connexion BLE: ${e.message}`
+                  : 'Impossible de se connecter au hub.';
+            showErrorOnScanScreen(message);
+         }
+      })();
+   };
 
-    const handleConfirmAdd = () => {
-        if (!selectedDevice) return;
+   const cleanupSession = useCallback(async () => {
+      if (!session) return;
+      await session.disconnect();
+      setSession(null);
+   }, [session]);
 
-        const newHub: Hub = {
-            id: `h${Date.now()}`,
-            name: selectedDevice.name,
-            status: 'online',
-            wifiConnected: false,
-            lastUpdate: new Date(),
-        };
+   const handleSubmitCredentials = async (
+      hubName: string,
+      ssid: string,
+      password: string
+   ) => {
+      if (!session || !selectedDevice) {
+         throw new Error('Session Bluetooth perdue.');
+      }
 
-        onSelectDevice(newHub);
-    };
+      // Register the hub on the backend before sending WiFi credentials.
+      try {
+         await registerHub(
+            selectedDevice.boardId ?? selectedDevice.id,
+            hubName
+         );
+      } catch (e) {
+         console.warn('[hub] /hub/register failed', e);
+         throw new Error(
+            e instanceof Error
+               ? `Enregistrement serveur: ${e.message}`
+               : "Echec de l'enregistrement du hub cote serveur."
+         );
+      }
 
-    const handleBackFromConnection = () => {
-        if (screenState === 'confirming' || screenState === 'connecting') {
-            setScreenState('scanning');
-            setSelectedDevice(null);
-            startScan();
-        } else {
-            onBack();
-        }
-    };
+      const status = await session.sendCredentials(ssid, password);
+      if (status !== HUB_BLE_STATUS.SUCCESS) {
+         throw new Error(
+            "Le hub n'a pas pu se connecter au WiFi. Verifie le SSID et le mot de passe."
+         );
+      }
+      // Enrollment succeeded - the hub will close its BLE service. Build the
+      // Hub record and bubble it up to HubsScreen.
+      const newHub: Hub = {
+         id: selectedDevice.boardId ?? selectedDevice.id,
+         name: hubName,
+         status: 'online',
+         wifiConnected: true,
+         wifiSSID: ssid,
+         lastUpdate: new Date()
+      };
+      await cleanupSession();
+      onSelectDevice(newHub);
+   };
 
-    const backButton = (
-        <Pressable
-            onPress={handleBackFromConnection}
-            style={styles.backButton}
-        >
-            <ChevronLeft size={20} color="white" />
-        </Pressable>
-    );
+   const handleBack = () => {
+      if (screenState === 'confirming' || screenState === 'connecting') {
+         void cleanupSession();
+         setScreenState('scanning');
+         setSelectedDevice(null);
+         startScan();
+      } else {
+         onBack();
+      }
+   };
 
-    const headerTitle =
-        screenState === 'scanning'
-            ? 'Scan Bluetooth'
-            : screenState === 'connecting'
-                ? 'Connexion'
-                : 'Confirmation';
+   const backButton = (
+      <Pressable onPress={handleBack} style={styles.backButton}>
+         <ChevronLeft size={20} color="white" />
+      </Pressable>
+   );
 
-    const headerSubtitle =
-        screenState === 'scanning'
-            ? 'Recherche de hubs à proximité'
-            : screenState === 'connecting'
-                ? 'Connexion au hub en cours...'
-                : 'Vérifiez les informations du hub';
+   const headerTitle =
+      screenState === 'scanning'
+         ? 'Scan Bluetooth'
+         : screenState === 'connecting'
+           ? 'Connexion'
+           : 'Confirmation';
 
-    return (
-        <View style={[styles.container, { backgroundColor: colors.background }]}>
-            <View style={styles.headerWrapper}>
-                <Header
-                    title={headerTitle}
-                    subtitle={headerSubtitle}
-                    back={backButton}
-                />
+   const headerSubtitle =
+      screenState === 'scanning'
+         ? 'Recherche de hubs à proximité'
+         : screenState === 'connecting'
+           ? 'Connexion au hub en cours...'
+           : 'Vérifie les informations du hub';
+
+   return (
+      <View style={[styles.container, { backgroundColor: colors.background }]}>
+         <View style={styles.headerWrapper}>
+            <Header
+               title={headerTitle}
+               subtitle={headerSubtitle}
+               back={backButton}
+            />
+         </View>
+
+         {screenState === 'scanning' && (
+            <BluetoothScanningScreen
+               isScanning={isScanning}
+               devices={devices}
+               error={error}
+               onStartScan={startScan}
+               onSelectDevice={handleSelectDevice}
+            />
+         )}
+
+         {screenState === 'connecting' && selectedDevice && (
+            <View style={styles.centerContent}>
+               <BluetoothConnectingScreen device={selectedDevice} />
             </View>
+         )}
 
-            {screenState === 'scanning' && (
-                <BluetoothScanningScreen
-                    isScanning={isScanning}
-                    devices={devices}
-                    error={error}
-                    onStartScan={startScan}
-                    onSelectDevice={handleSelectDevice}
-                />
-            )}
-
-            {screenState === 'connecting' && selectedDevice && (
-                <View style={styles.centerContent}>
-                    <BluetoothConnectingScreen device={selectedDevice} />
-                </View>
-            )}
-
-            {screenState === 'confirming' && selectedDevice && (
-                <BluetoothConfirmingScreen
-                    device={selectedDevice}
-                    onConfirm={handleConfirmAdd}
-                    onCancel={() => {
-                        setScreenState('scanning');
-                        setSelectedDevice(null);
-                        startScan();
-                    }}
-                />
-            )}
-        </View>
-    );
+         {screenState === 'confirming' && selectedDevice && (
+            <BluetoothConfirmingScreen
+               device={selectedDevice}
+               onSubmitCredentials={handleSubmitCredentials}
+               onCancel={async () => {
+                  await cleanupSession();
+                  setScreenState('scanning');
+                  setSelectedDevice(null);
+                  startScan();
+               }}
+            />
+         )}
+      </View>
+   );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-    },
-    headerWrapper: {
-        width: '100%',
-    },
-    centerContent: {
-        flex: 1,
-        justifyContent: 'center',
-    },
-    backButton: {
-        paddingHorizontal: 8,
-        paddingVertical: 6,
-    },
+   container: {
+      flex: 1
+   },
+   headerWrapper: {
+      width: '100%'
+   },
+   centerContent: {
+      flex: 1,
+      justifyContent: 'center'
+   },
+   backButton: {
+      paddingHorizontal: 8,
+      paddingVertical: 6
+   }
 });

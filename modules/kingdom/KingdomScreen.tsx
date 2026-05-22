@@ -40,17 +40,17 @@ export default function KingdomScreen() {
    const averageHumidity =
       sensors.length > 0
          ? Math.round(
-            sensors.reduce((sum, sensor) => sum + (sensor.humidity ?? 0), 0) /
-            sensors.length
-         )
+              sensors.reduce((sum, sensor) => sum + (sensor.humidity ?? 0), 0) /
+                 sensors.length
+           )
          : 0;
 
    const averagePh =
       sensors.length > 0
          ? (
-            sensors.reduce((sum, sensor) => sum + (sensor.ph ?? 0), 0) /
-            sensors.length
-         ).toFixed(1)
+              sensors.reduce((sum, sensor) => sum + (sensor.ph ?? 0), 0) /
+              sensors.length
+           ).toFixed(1)
          : '0';
 
    const handleSearch = () => {
@@ -92,16 +92,22 @@ export default function KingdomScreen() {
             setIsLocating(false);
             return;
          }
-            const getPosPromise = Location.getCurrentPositionAsync({
-               accuracy: Location.Accuracy.Highest
-            });
+         const getPosPromise = Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Highest
+         });
 
-            const timeoutPromise = new Promise<never>((_, reject) =>
-               setTimeout(() => reject(new Error('timeout')), 8000)
-            );
+         const timeoutPromise = new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error('timeout')), 8000)
+         );
 
-            const pos = (await Promise.race([getPosPromise, timeoutPromise])) as Location.LocationObject;
-            setMapCenter({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+         const pos = (await Promise.race([
+            getPosPromise,
+            timeoutPromise
+         ])) as Location.LocationObject;
+         setMapCenter({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude
+         });
       } catch (err) {
          setMapCenter(DEFAULT_LOCATION);
       } finally {

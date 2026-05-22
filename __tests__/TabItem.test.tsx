@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import { TabItem } from '../modules/shared/TabItem';
 import { MOCK_COLORS, TAB_LABELS } from '../testing/tabMocks';
 
@@ -9,6 +10,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 jest.mock('expo-linear-gradient', () => {
+   // eslint-disable-next-line @typescript-eslint/no-require-imports
    const { View } = require('react-native');
    return {
       LinearGradient: (props: any) => <View {...props} />
@@ -81,7 +83,6 @@ describe('TabItem', () => {
    });
 
    it('triggers haptic feedback on press', () => {
-      const Haptics = require('expo-haptics');
       const { getByLabelText } = render(<TabItem {...defaultProps} />);
 
       fireEvent.press(getByLabelText('Accueil'));

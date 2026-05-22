@@ -4,6 +4,7 @@ import { AuthButton } from '../modules/auth/components/AuthButton';
 import { MOCK_COLORS } from '../testing/tabMocks';
 
 jest.mock('expo-linear-gradient', () => {
+   // eslint-disable-next-line @typescript-eslint/no-require-imports
    const { View } = require('react-native');
    return {
       LinearGradient: (props: any) => <View {...props} />

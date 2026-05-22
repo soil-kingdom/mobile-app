@@ -1,5 +1,5 @@
-import HubsScreenView from "../../modules/hubs/HubsScreen";
+import HubsScreenView from '../../modules/hubs/HubsScreen';
 
 export default function HubsScreen() {
-   return <HubsScreenView/>;
+   return <HubsScreenView />;
 }

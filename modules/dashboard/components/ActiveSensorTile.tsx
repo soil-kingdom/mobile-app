@@ -8,10 +8,7 @@ interface ActiveSensorTileProps {
    onPress?: () => void;
 }
 
-export function ActiveSensorTile({
-   sensor,
-   onPress
-}: ActiveSensorTileProps) {
+export function ActiveSensorTile({ sensor, onPress }: ActiveSensorTileProps) {
    const firstLetter = sensor.name.trim().charAt(0).toUpperCase() || '?';
 
    return (
