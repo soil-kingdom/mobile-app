@@ -34,24 +34,31 @@ export default function KingdomScreen() {
    const [mapCenter, setMapCenter] = useState(DEFAULT_LOCATION);
 
    useEffect(() => {
-      void getKingdomSensors().then(setSensors);
+      void getKingdomSensors()
+         .then(data => {
+            setSensors(data);
+            if (data.length > 0) {
+               setMapCenter(data[0].position);
+            } else {
+               void Location.requestForegroundPermissionsAsync().then(
+                  ({ status }) => {
+                     if (status !== 'granted') return;
+                     void Location.getCurrentPositionAsync({
+                        accuracy: Location.Accuracy.Balanced
+                     }).then(pos =>
+                        setMapCenter({
+                           latitude: pos.coords.latitude,
+                           longitude: pos.coords.longitude
+                        })
+                     );
+                  }
+               );
+            }
+         })
+         .catch(() => {
+            // network failure — leave sensors empty
+         });
    }, []);
-
-   const averageHumidity =
-      sensors.length > 0
-         ? Math.round(
-              sensors.reduce((sum, sensor) => sum + (sensor.humidity ?? 0), 0) /
-                 sensors.length
-           )
-         : 0;
-
-   const averagePh =
-      sensors.length > 0
-         ? (
-              sensors.reduce((sum, sensor) => sum + (sensor.ph ?? 0), 0) /
-              sensors.length
-           ).toFixed(1)
-         : '0';
 
    const handleSearch = () => {
       if (!searchQuery || searchQuery.trim().length === 0) return;

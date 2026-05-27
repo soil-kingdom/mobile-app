@@ -34,6 +34,7 @@ interface NodeBluetoothScanScreenProps {
    hubId: string;
    onBack: () => void;
    onNodeAdded: (node: HubDetailSensor) => void;
+   existingNodeIds?: string[];
 }
 
 async function requestBluetoothPermissionsAndroid(): Promise<
@@ -65,7 +66,8 @@ async function requestBluetoothPermissionsAndroid(): Promise<
 export function NodeBluetoothScanScreen({
    hubId,
    onBack,
-   onNodeAdded
+   onNodeAdded,
+   existingNodeIds = []
 }: NodeBluetoothScanScreenProps) {
    const colors = useThemeColors();
    const [screenState, setScreenState] = useState<ScreenState>('scanning');
@@ -184,6 +186,14 @@ export function NodeBluetoothScanScreen({
                timeout: 12_000
             });
             const newSession = await openNodeSession(bleManager, connected);
+
+            if (existingNodeIds.includes(newSession.boardId)) {
+               await newSession.disconnect();
+               showErrorOnScanScreen(
+                  'Ce capteur est déjà enregistré. Vous ne pouvez pas le rajouter à nouveau.'
+               );
+               return;
+            }
 
             setSession(newSession);
             setSelectedDevice({ ...device, boardId: newSession.boardId });

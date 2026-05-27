@@ -16,7 +16,11 @@ export default function Dashboard() {
    const [dashboard, setDashboard] = useState<DashboardBean | null>(null);
 
    useEffect(() => {
-      void getDashboard().then(setDashboard);
+      void getDashboard()
+         .then(setDashboard)
+         .catch(() => {
+            // network failure — keep dashboard null
+         });
    }, []);
 
    const onNavigate = (screen: 'kingdom' | 'history') => {

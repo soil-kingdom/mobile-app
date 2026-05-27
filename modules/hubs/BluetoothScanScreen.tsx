@@ -43,6 +43,7 @@ type ScreenState = 'scanning' | 'connecting' | 'confirming';
 interface BluetoothScanScreenProps {
    onBack: () => void;
    onSelectDevice: (hub: Hub) => void;
+   existingHubIds?: string[];
 }
 
 async function requestBluetoothPermissionsAndroid(): Promise<
@@ -73,7 +74,8 @@ async function requestBluetoothPermissionsAndroid(): Promise<
 
 export function BluetoothScanScreen({
    onBack,
-   onSelectDevice
+   onSelectDevice,
+   existingHubIds = []
 }: BluetoothScanScreenProps) {
    const colors = useThemeColors();
    const [screenState, setScreenState] = useState<ScreenState>('scanning');
@@ -193,6 +195,14 @@ export function BluetoothScanScreen({
                timeout: 12_000
             });
             const newSession = await openHubSession(bleManager, connected);
+
+            if (existingHubIds.includes(newSession.boardId)) {
+               await newSession.disconnect();
+               showErrorOnScanScreen(
+                  'Ce hub est déjà enregistré. Vous ne pouvez pas le rajouter à nouveau.'
+               );
+               return;
+            }
 
             setSession(newSession);
             setSelectedDevice({ ...device, boardId: newSession.boardId });

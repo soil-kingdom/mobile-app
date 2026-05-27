@@ -3,10 +3,12 @@ import {
    Check,
    ChevronLeft,
    Loader2,
+   Locate,
    MapPin,
    Sprout,
    Tag
 } from 'lucide-react-native';
+import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
 import {
    ActivityIndicator,
@@ -52,6 +54,22 @@ export function NodeConfigScreen({
    const [longitude, setLongitude] = useState('');
    const [submitting, setSubmitting] = useState(false);
    const [submitError, setSubmitError] = useState<string | null>(null);
+   const [locating, setLocating] = useState(false);
+
+   const handleUseLocation = async () => {
+      setLocating(true);
+      try {
+         const { status } = await Location.requestForegroundPermissionsAsync();
+         if (status !== 'granted') return;
+         const pos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Highest
+         });
+         setLatitude(String(pos.coords.latitude.toFixed(6)));
+         setLongitude(String(pos.coords.longitude.toFixed(6)));
+      } finally {
+         setLocating(false);
+      }
+   };
 
    useEffect(() => {
       getPlantations()
@@ -256,6 +274,23 @@ export function NodeConfigScreen({
                      Position du capteur
                   </Text>
                </View>
+               <Pressable
+                  onPress={handleUseLocation}
+                  disabled={locating || submitting}
+                  style={[
+                     styles.locateButton,
+                     (locating || submitting) && { opacity: 0.5 }
+                  ]}
+               >
+                  {locating ? (
+                     <Loader2 size={14} color="#059669" />
+                  ) : (
+                     <Locate size={14} color="#059669" />
+                  )}
+                  <Text style={styles.locateButtonText}>
+                     {locating ? 'Localisation...' : 'Ma position actuelle'}
+                  </Text>
+               </Pressable>
                <View style={styles.coordsRow}>
                   <View style={styles.coordField}>
                      <Text
@@ -477,6 +512,23 @@ const styles = StyleSheet.create({
    selectOptionTextActive: {
       color: 'white',
       fontWeight: '600'
+   },
+   locateButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      alignSelf: 'flex-start',
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+      borderRadius: 8,
+      borderWidth: 1,
+      borderColor: '#6ee7b7',
+      backgroundColor: '#f0fdf4'
+   },
+   locateButtonText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: '#059669'
    },
    coordsRow: {
       flexDirection: 'row',

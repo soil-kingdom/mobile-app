@@ -1,44 +1,41 @@
-import { client } from '../../../api/httpClient';
+import { getNodes, getNodeData } from '../../hubs/core/nodeApi';
 import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
-const KINGDOM_MOCK_SENSORS: KingdomSensorBean[] = [
-   {
-      id: 's1',
-      name: 'Tomate',
-      plantType: 'Solanacée',
-      position: { latitude: 48.8569, longitude: 2.3524 },
-      humidity: 64,
-      ph: 6.4
-   },
-   {
-      id: 's2',
-      name: 'Basilic',
-      plantType: 'Herbacée',
-      position: { latitude: 48.8564, longitude: 2.3519 },
-      humidity: 58,
-      ph: 6.8
-   }
-];
-
 export async function getKingdomSensors(): Promise<KingdomSensorBean[]> {
-   return Promise.resolve(KINGDOM_MOCK_SENSORS);
-}
+   const nodes = await getNodes();
 
-// Simulate API call with fallback to mock data
+   const endDate = Math.floor(Date.now() / 1000);
+   const startDate = endDate - 24 * 60 * 60;
 
-export async function getKingdomSensorsFromServer(): Promise<
-   KingdomSensorBean[]
-> {
-   const response = await client.get<KingdomSensorBean[]>('/kingdom');
-   return response.data;
-}
+   return Promise.all(
+      nodes.map(async node => {
+         let humidity: number | undefined;
+         let ph: number | undefined;
 
-export async function getKingdomSensorsFromServerWithFallback(): Promise<
-   KingdomSensorBean[]
-> {
-   try {
-      return await getKingdomSensorsFromServer();
-   } catch {
-      return KINGDOM_MOCK_SENSORS;
-   }
+         try {
+            const data = await getNodeData(node.uuid, startDate, endDate);
+            if (data.length > 0) {
+               const latest = data[data.length - 1];
+               humidity = latest.humidity;
+               ph = latest.ph;
+            }
+         } catch {
+            // per-node data fetch failure is non-fatal
+         }
+
+         return {
+            id: node.uuid,
+            name: node.name,
+            position: {
+               latitude: node.latitude ?? 0,
+               longitude: node.longitude ?? 0
+            },
+            plantType: node.plantations[0]?.name,
+            humidity,
+            ph,
+            status: node.status,
+            lastSeen: node.last_seen ?? undefined
+         } satisfies KingdomSensorBean;
+      })
+   );
 }

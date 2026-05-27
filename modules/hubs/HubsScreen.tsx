@@ -149,6 +149,7 @@ export default function HubsScreen() {
          <BluetoothScanScreen
             onBack={() => setShowBluetoothScan(false)}
             onSelectDevice={handleEnrolledHub}
+            existingHubIds={hubs.map(h => h.id)}
          />
       );
    }
@@ -166,6 +167,7 @@ export default function HubsScreen() {
                setShowNodeBluetoothScan(false);
                setNodeBluetoothHubId(null);
             }}
+            existingNodeIds={hubSensors.map(s => s.id)}
          />
       );
    }
