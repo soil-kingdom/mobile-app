@@ -19,7 +19,7 @@ variables:
 
 default:
    artifacts:
-      expire_in: 1 hour
+      expire_in: 1 day
    tags:
       - gitlab-runner-03-isima
 

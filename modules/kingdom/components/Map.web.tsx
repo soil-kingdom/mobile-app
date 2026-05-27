@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useThemeColors } from '@/theme';
 import type { KingdomSensorBean } from '../beans/KingdomSensor';
 
@@ -18,6 +18,8 @@ interface KingdomMapProps {
    selectedSensorId?: string | null;
    zoomDelta?: number;
    isAddMode?: boolean;
+   containerStyle?: ViewStyle;
+   mapHeight?: number;
    onSelectSensor?: (id: string) => void;
    onAddPoint?: (position: LatLng) => void;
 }
@@ -37,6 +39,8 @@ export function KingdomMap({
    selectedSensorId,
    zoomDelta,
    isAddMode = false,
+   containerStyle,
+   mapHeight,
    onSelectSensor,
    onAddPoint
 }: KingdomMapProps) {
@@ -44,6 +48,7 @@ export function KingdomMap({
    const mapContainerRef = useRef<HTMLDivElement | null>(null);
    const mapRef = useRef<any>(null);
    const markersRef = useRef<any[]>([]);
+   const coverageCirclesRef = useRef<any[]>([]);
    const leafletRef = useRef<LeafletModule | null>(null);
 
    const targetCenter = useMemo(() => {
@@ -134,27 +139,51 @@ export function KingdomMap({
          return;
       }
 
+      const DEFAULT_COVERAGE_RADIUS = 20;
       const leaflet = leafletRef.current;
 
-      markersRef.current.forEach(marker => marker.remove());
+      markersRef.current.forEach(m => m.remove());
       markersRef.current = [];
+      coverageCirclesRef.current.forEach(c => c.remove());
+      coverageCirclesRef.current = [];
 
       sensors.forEach(sensor => {
          const isSelected = selectedSensorId === sensor.id;
+         const fillColor = isSelected ? '#0ea5e9' : colors.brand.primary;
+         const coverageRadius =
+            sensor.coverageRadius ?? DEFAULT_COVERAGE_RADIUS;
+
+         // Coverage zone — real-world circle in metres
+         const zone = leaflet.circle(
+            [sensor.position.latitude, sensor.position.longitude],
+            {
+               radius: coverageRadius,
+               color: fillColor,
+               weight: 1.5,
+               opacity: 0.5,
+               fillColor,
+               fillOpacity: 0.12,
+               interactive: false
+            }
+         );
+         zone.addTo(mapRef.current);
+         coverageCirclesRef.current.push(zone);
+
+         // Marker — smaller pin on top of the zone
          const marker = leaflet.circleMarker(
             [sensor.position.latitude, sensor.position.longitude],
             {
-               radius: isSelected ? 14 : 12,
+               radius: isSelected ? 8 : 6,
                color: '#ffffff',
                weight: isSelected ? 3 : 2,
-               fillColor: isSelected ? '#0ea5e9' : colors.brand.primary,
+               fillColor,
                fillOpacity: 1
             }
          );
 
          marker.bindTooltip(sensor.name, {
             direction: 'top',
-            offset: [0, -12]
+            offset: [0, -10]
          });
          marker.on('click', () => {
             onSelectSensor?.(sensor.id);
@@ -176,12 +205,18 @@ export function KingdomMap({
                backgroundColor: colors.background,
                borderColor: colors.border,
                shadowColor: '#000000'
-            }
+            },
+            containerStyle
          ]}
       >
          <div
             ref={mapContainerRef}
-            style={styles.map as unknown as React.CSSProperties}
+            style={
+               {
+                  ...styles.map,
+                  ...(mapHeight != null ? { height: mapHeight } : {})
+               } as unknown as React.CSSProperties
+            }
          />
       </View>
    );

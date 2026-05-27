@@ -9,7 +9,7 @@ import {
    Tag
 } from 'lucide-react-native';
 import * as Location from 'expo-location';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
    ActivityIndicator,
    Pressable,
@@ -20,6 +20,8 @@ import {
    View
 } from 'react-native';
 
+import { KingdomMap } from '@/modules/kingdom/components/Map';
+import { MapSearchBar } from '@/modules/shared/MapSearchBar';
 import { useThemeColors } from '@/theme';
 import {
    getPlantations,
@@ -37,6 +39,8 @@ interface NodeConfigScreenProps {
    onSave: (node: HubDetailSensor, pubKey: string) => Promise<void>;
 }
 
+const DEFAULT_CENTER = { latitude: 48.8566, longitude: 2.3522 };
+
 export function NodeConfigScreen({
    hubId,
    boardId,
@@ -52,6 +56,12 @@ export function NodeConfigScreen({
    >(null);
    const [latitude, setLatitude] = useState('');
    const [longitude, setLongitude] = useState('');
+   // Separate state for the map marker so typing in text inputs doesn't reload the map
+   const [mapMarkerPos, setMapMarkerPos] = useState<{
+      latitude: number;
+      longitude: number;
+   } | null>(null);
+   const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
    const [submitting, setSubmitting] = useState(false);
    const [submitError, setSubmitError] = useState<string | null>(null);
    const [locating, setLocating] = useState(false);
@@ -78,6 +88,20 @@ export function NodeConfigScreen({
    }, []);
 
    const canSubmit = !!nodeName.trim() && !submitting;
+
+   const mapSensors = useMemo(
+      () =>
+         mapMarkerPos
+            ? [{ id: 'new', name: 'Capteur', position: mapMarkerPos }]
+            : [],
+      [mapMarkerPos]
+   );
+
+   const handleMapPoint = (pos: { latitude: number; longitude: number }) => {
+      setMapMarkerPos(pos);
+      setLatitude(pos.latitude.toFixed(6));
+      setLongitude(pos.longitude.toFixed(6));
+   };
 
    const handleSave = async () => {
       if (!canSubmit) return;
@@ -274,6 +298,9 @@ export function NodeConfigScreen({
                      Position du capteur
                   </Text>
                </View>
+               <Text style={[styles.mapHint, { color: colors.textSecondary }]}>
+                  Appuyez sur la carte pour placer le capteur (optionnel)
+               </Text>
                <Pressable
                   onPress={handleUseLocation}
                   disabled={locating || submitting}
@@ -291,55 +318,80 @@ export function NodeConfigScreen({
                      {locating ? 'Localisation...' : 'Ma position actuelle'}
                   </Text>
                </Pressable>
-               <View style={styles.coordsRow}>
-                  <View style={styles.coordField}>
-                     <Text
-                        style={[styles.coordLabel, { color: colors.textMuted }]}
-                     >
-                        Latitude
-                     </Text>
-                     <TextInput
-                        value={latitude}
-                        onChangeText={setLatitude}
-                        placeholder="48.856600"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="numeric"
-                        editable={!submitting}
-                        style={[
-                           styles.input,
-                           styles.coordInput,
-                           {
-                              borderColor: colors.border,
-                              color: colors.textPrimary,
-                              backgroundColor: colors.background
-                           }
-                        ]}
-                     />
-                  </View>
-                  <View style={styles.coordField}>
-                     <Text
-                        style={[styles.coordLabel, { color: colors.textMuted }]}
-                     >
-                        Longitude
-                     </Text>
-                     <TextInput
-                        value={longitude}
-                        onChangeText={setLongitude}
-                        placeholder="2.352200"
-                        placeholderTextColor={colors.textMuted}
-                        keyboardType="numeric"
-                        editable={!submitting}
-                        style={[
-                           styles.input,
-                           styles.coordInput,
-                           {
-                              borderColor: colors.border,
-                              color: colors.textPrimary,
-                              backgroundColor: colors.background
-                           }
-                        ]}
-                     />
-                  </View>
+            </View>
+         </View>
+
+         {/* Search bar */}
+         <MapSearchBar onSearch={setMapCenter} disabled={submitting} />
+
+         {/* Leaflet map */}
+         <KingdomMap
+            sensors={mapSensors}
+            center={mapCenter}
+            isAddMode
+            onAddPoint={handleMapPoint}
+            mapHeight={280}
+            containerStyle={{ marginHorizontal: 16, marginTop: 0 }}
+         />
+
+         {/* Lat / Lng text inputs */}
+         <View
+            style={[
+               styles.card,
+               {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border
+               }
+            ]}
+         >
+            <View style={styles.coordsRow}>
+               <View style={styles.coordField}>
+                  <Text
+                     style={[styles.coordLabel, { color: colors.textMuted }]}
+                  >
+                     Latitude
+                  </Text>
+                  <TextInput
+                     value={latitude}
+                     onChangeText={setLatitude}
+                     placeholder="48.856600"
+                     placeholderTextColor={colors.textMuted}
+                     keyboardType="numeric"
+                     editable={!submitting}
+                     style={[
+                        styles.input,
+                        styles.coordInput,
+                        {
+                           borderColor: colors.border,
+                           color: colors.textPrimary,
+                           backgroundColor: colors.background
+                        }
+                     ]}
+                  />
+               </View>
+               <View style={styles.coordField}>
+                  <Text
+                     style={[styles.coordLabel, { color: colors.textMuted }]}
+                  >
+                     Longitude
+                  </Text>
+                  <TextInput
+                     value={longitude}
+                     onChangeText={setLongitude}
+                     placeholder="2.352200"
+                     placeholderTextColor={colors.textMuted}
+                     keyboardType="numeric"
+                     editable={!submitting}
+                     style={[
+                        styles.input,
+                        styles.coordInput,
+                        {
+                           borderColor: colors.border,
+                           color: colors.textPrimary,
+                           backgroundColor: colors.background
+                        }
+                     ]}
+                  />
                </View>
             </View>
          </View>
@@ -455,11 +507,6 @@ const styles = StyleSheet.create({
       fontSize: 13,
       fontWeight: '600'
    },
-   infoAlertUuid: {
-      fontSize: 11,
-      fontFamily: 'monospace',
-      marginTop: 2
-   },
    card: {
       borderRadius: 16,
       borderWidth: 1,
@@ -513,6 +560,7 @@ const styles = StyleSheet.create({
       color: 'white',
       fontWeight: '600'
    },
+   mapHint: { fontSize: 13 },
    locateButton: {
       flexDirection: 'row',
       alignItems: 'center',

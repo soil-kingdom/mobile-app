@@ -2,25 +2,61 @@ import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { Clock } from 'lucide-react-native';
 import { Header } from '../shared/Header';
 import { useThemeColors } from '../../theme';
-import { SensorTile } from './components/SensorTile';
 import { AdviceTile } from './components/AdviceTile';
 import { ActiveSensorTile } from './components/ActiveSensorTile';
+import {
+   LastCollectionCard,
+   type CollectionEntry
+} from './components/LastCollectionCard';
 import { getDashboard } from './services/DashboardService';
+import { getAllNodeData, getNodes } from '../hubs/core/nodeApi';
+import { getHubs } from '../hubs/core/hubApi';
 import type { DashboardBean } from './beans/Dashboard';
 
 export default function Dashboard() {
    const colors = useThemeColors();
    const router = useRouter();
    const [dashboard, setDashboard] = useState<DashboardBean | null>(null);
+   const [lastCollections, setLastCollections] = useState<CollectionEntry[]>(
+      []
+   );
 
    useEffect(() => {
-      void getDashboard()
-         .then(setDashboard)
-         .catch(() => {
-            // network failure — keep dashboard null
-         });
+      void getDashboard().then(setDashboard);
+
+      const endDate = Math.floor(Date.now() / 1000);
+      void Promise.all([getAllNodeData(0, endDate), getNodes(), getHubs()])
+         .then(([allData, nodes, hubs]) => {
+            const nodeMap = Object.fromEntries(nodes.map(n => [n.uuid, n]));
+            const hubMap = Object.fromEntries(hubs.map(h => [h.uuid, h]));
+
+            const entries: CollectionEntry[] = allData
+               .filter(d => d.timestamp != null && d.timestamp > 0)
+               .sort((a, b) => (b.timestamp ?? 0) - (a.timestamp ?? 0))
+               .slice(0, 3)
+               .map(d => {
+                  const node = nodeMap[d.node_uuid];
+                  const hub = node ? hubMap[node.hub_uuid] : undefined;
+                  return {
+                     timestamp: d.timestamp!,
+                     nodeUuid: d.node_uuid,
+                     nodeName: node?.name ?? d.node_uuid,
+                     hubName: hub?.name ?? 'Hub inconnu',
+                     humidity: d.humidity,
+                     ph: d.ph,
+                     temp: d.temp,
+                     azote: d.azote,
+                     phosphore: d.phosphore,
+                     potassium: d.potassium
+                  };
+               });
+
+            setLastCollections(entries);
+         })
+         .catch(() => {});
    }, []);
 
    const onNavigate = (screen: 'kingdom' | 'history') => {
@@ -46,30 +82,30 @@ export default function Dashboard() {
             contentContainerStyle={styles.contentContainer}
             showsVerticalScrollIndicator={false}
          >
-            <View style={styles.tilesRow}>
-               {dashboard?.metrics[0] ? (
-                  <View style={styles.tileItem}>
-                     <SensorTile metric={dashboard.metrics[0]} />
+            {lastCollections.length > 0 && (
+               <View style={styles.lastCollectedBlock}>
+                  <View style={styles.lastCollectedRow}>
+                     <Clock size={13} color={colors.textSecondary} />
+                     <Text
+                        style={[
+                           styles.lastCollectedLabel,
+                           { color: colors.textPrimary }
+                        ]}
+                     >
+                        Dernières collectes
+                     </Text>
                   </View>
-               ) : null}
-
-               {dashboard?.metrics[1] ? (
-                  <View style={styles.tileItem}>
-                     <SensorTile metric={dashboard.metrics[1]} />
-                  </View>
-               ) : null}
-
-               {dashboard?.metrics[2] ? (
-                  <View style={styles.tileItem}>
-                     <SensorTile metric={dashboard.metrics[2]} />
-                  </View>
-               ) : null}
-            </View>
+                  {lastCollections.map((entry, i) => (
+                     <LastCollectionCard
+                        key={entry.nodeUuid + entry.timestamp}
+                        entry={entry}
+                     />
+                  ))}
+               </View>
+            )}
 
             <View style={styles.adviceWrapper}>
-               {dashboard?.advice ? (
-                  <AdviceTile advice={dashboard.advice} />
-               ) : null}
+               <AdviceTile />
             </View>
 
             <View style={styles.activeSensorsWrapper}>
@@ -132,14 +168,19 @@ const styles = StyleSheet.create({
       paddingTop: 20,
       paddingBottom: 24
    },
-   tilesRow: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      justifyContent: 'space-between',
-      gap: 12
+   lastCollectedBlock: {
+      marginBottom: 20,
+      gap: 10
    },
-   tileItem: {
-      flex: 1
+   lastCollectedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 2
+   },
+   lastCollectedLabel: {
+      fontSize: 16,
+      fontWeight: '700'
    },
    adviceWrapper: {
       marginTop: 16

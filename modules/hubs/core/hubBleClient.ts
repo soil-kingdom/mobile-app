@@ -96,6 +96,12 @@ export async function openHubSession(
 // Subscribes to the status characteristic, writes the credentials payload
 // then resolves on the first SUCCESS / FAILURE notification (or rejects on
 // timeout / BLE error).
+//
+// The hub firmware writes STATUS_SUCCESS then immediately calls BLE.end() to
+// free the NINA module for WiFi. This creates a race: the disconnect event
+// can arrive before the notification. Once credentials have been successfully
+// written, a BLE disconnect is therefore treated as SUCCESS — it means the hub
+// received the payload and is now testing the WiFi connection.
 async function writeCredentialsAndAwaitStatus(
    bleManager: BleManager,
    device: Device,
@@ -107,6 +113,9 @@ async function writeCredentialsAndAwaitStatus(
 
    return new Promise<HubBleStatus>((resolve, reject) => {
       let finished = false;
+      // Set to true once the write characteristic call succeeds, meaning the
+      // hub has received the credentials.
+      let credentialsSent = false;
 
       const finishWith = (action: () => void) => {
          finished = true;
@@ -122,7 +131,14 @@ async function writeCredentialsAndAwaitStatus(
          (error, characteristic) => {
             if (finished) return;
             if (error) {
-               finishWith(() => reject(error));
+               // If credentials were already sent, the hub cutting BLE is the
+               // expected behaviour (it shuts down BLE to test WiFi). Treat
+               // the disconnect as a success instead of surfacing an error.
+               if (credentialsSent) {
+                  finishWith(() => resolve(HUB_BLE_STATUS.SUCCESS));
+               } else {
+                  finishWith(() => reject(error));
+               }
                return;
             }
             const status = readStatusByte(characteristic);
@@ -145,6 +161,9 @@ async function writeCredentialsAndAwaitStatus(
             HUB_BLE_CREDS_CHAR_UUID,
             encoded
          )
+         .then(() => {
+            credentialsSent = true;
+         })
          .catch(err => {
             if (finished) return;
             finishWith(() => reject(err));

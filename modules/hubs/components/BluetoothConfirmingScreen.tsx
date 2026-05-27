@@ -353,8 +353,8 @@ export function BluetoothConfirmingScreen({
                            <Loader2 size={16} color="#3b82f6" />
                         </Animated.View>
                         <Text style={[styles.hintText, { color: '#1e40af' }]}>
-                           Envoi des identifiants et attente de la réponse du
-                           hub...
+                           Identifiants envoyés. Le hub coupe le Bluetooth pour
+                           tester la connexion WiFi, c&apos;est normal...
                         </Text>
                      </View>
                   )}

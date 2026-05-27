@@ -17,10 +17,11 @@ import {
    Wifi,
    Bluetooth
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useThemeColors } from '@/theme';
 import type { Hub } from './components/HubTile';
 import { getNodeData, type NodeDataDto } from './core/nodeApi';
+import { KingdomMap } from '@/modules/kingdom/components/Map';
 
 export interface HubDetailSensor {
    id: string;
@@ -53,6 +54,24 @@ export function HubDetailScreen({
 }: HubDetailScreenProps) {
    const colors = useThemeColors();
    const hubSensors = sensors.filter(s => s.hubId === hub.id);
+
+   const mapCenter = useMemo(() => {
+      const withCoords = hubSensors.find(
+         s => s.position.latitude !== 0 || s.position.longitude !== 0
+      );
+      return withCoords?.position;
+   }, [hubSensors]);
+
+   const mapSensors = useMemo(
+      () =>
+         hubSensors.map(s => ({
+            id: s.id,
+            name: s.name,
+            position: s.position,
+            plantType: s.plantType
+         })),
+      [hubSensors]
+   );
 
    // Latest readings fetched from API, keyed by node UUID
    const [readings, setReadings] = useState<Record<string, NodeDataDto>>({});
@@ -168,65 +187,44 @@ export function HubDetailScreen({
             contentContainerStyle={styles.content}
             showsVerticalScrollIndicator={false}
          >
-            {/* Sensors position list */}
+            {/* Sensors map card */}
             {hubSensors.length > 0 && (
                <View
                   style={[
                      styles.card,
                      {
                         backgroundColor: colors.background,
-                        borderColor: colors.border
+                        borderColor: colors.border,
+                        padding: 0,
+                        overflow: 'hidden'
                      }
                   ]}
                >
                   <Text
-                     style={[styles.cardTitle, { color: colors.textPrimary }]}
+                     style={[
+                        styles.cardTitle,
+                        {
+                           color: colors.textPrimary,
+                           padding: 16,
+                           paddingBottom: 0
+                        }
+                     ]}
                   >
                      Carte des capteurs
                   </Text>
-                  <View style={styles.sensorMapList}>
-                     {hubSensors.map((sensor, index) => (
-                        <View key={sensor.id} style={styles.sensorMapItem}>
-                           <View style={styles.sensorIndexBadge}>
-                              <Text style={styles.sensorIndexText}>
-                                 {index + 1}
-                              </Text>
-                           </View>
-                           <View style={styles.sensorMapInfo}>
-                              <Text
-                                 style={[
-                                    styles.sensorMapName,
-                                    { color: colors.textPrimary }
-                                 ]}
-                              >
-                                 {sensor.name}
-                              </Text>
-                              {sensor.plantType ? (
-                                 <Text
-                                    style={[
-                                       styles.sensorMapPlant,
-                                       { color: colors.textSecondary }
-                                    ]}
-                                 >
-                                    {sensor.plantType}
-                                 </Text>
-                              ) : null}
-                              {(sensor.position.latitude !== 0 ||
-                                 sensor.position.longitude !== 0) && (
-                                 <Text
-                                    style={[
-                                       styles.sensorMapCoords,
-                                       { color: colors.textMuted }
-                                    ]}
-                                 >
-                                    {sensor.position.latitude.toFixed(6)},{' '}
-                                    {sensor.position.longitude.toFixed(6)}
-                                 </Text>
-                              )}
-                           </View>
-                        </View>
-                     ))}
-                  </View>
+                  <KingdomMap
+                     sensors={mapSensors}
+                     center={mapCenter}
+                     mapHeight={280}
+                     containerStyle={{
+                        marginHorizontal: 0,
+                        marginTop: 0,
+                        borderWidth: 0,
+                        borderRadius: 0,
+                        shadowOpacity: 0,
+                        elevation: 0
+                     }}
+                  />
                </View>
             )}
 
@@ -485,28 +483,6 @@ const styles = StyleSheet.create({
       padding: 16
    },
    cardTitle: { fontSize: 16, fontWeight: '600', marginBottom: 12 },
-   sensorMapList: { gap: 8 },
-   sensorMapItem: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 12,
-      padding: 12,
-      backgroundColor: '#f9fafb',
-      borderRadius: 10
-   },
-   sensorIndexBadge: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: '#10b981',
-      alignItems: 'center',
-      justifyContent: 'center'
-   },
-   sensorIndexText: { color: 'white', fontWeight: '700', fontSize: 14 },
-   sensorMapInfo: { flex: 1 },
-   sensorMapName: { fontSize: 14, fontWeight: '600' },
-   sensorMapPlant: { fontSize: 13, marginTop: 2 },
-   sensorMapCoords: { fontSize: 11, marginTop: 4 },
    addSensorButton: {
       flexDirection: 'row',
       alignItems: 'center',

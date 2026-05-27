@@ -8,6 +8,7 @@ export interface KingdomSensorBean {
    plantType?: string;
    humidity?: number;
    ph?: number;
+   coverageRadius?: number;
    status?: string;
    lastSeen?: string;
 }

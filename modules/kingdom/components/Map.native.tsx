@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View, Platform } from 'react-native';
+import { StyleSheet, View, Platform, type ViewStyle } from 'react-native';
 import { useThemeColors } from '@/theme';
 import WebView from 'react-native-webview';
 import type { KingdomSensorBean } from '../beans/KingdomSensor';
@@ -17,6 +17,8 @@ interface KingdomMapProps {
    selectedSensorId?: string | null;
    zoomDelta?: number;
    isAddMode?: boolean;
+   containerStyle?: ViewStyle;
+   mapHeight?: number;
    onSelectSensor?: (id: string) => void;
    onAddPoint?: (position: LatLng) => void;
 }
@@ -64,25 +66,40 @@ function buildHtml(
         attribution: '&copy; OpenStreetMap contributors'
       }).addTo(map);
 
+      const DEFAULT_COVERAGE_RADIUS = 20;
       const markers = {};
       sensors.forEach(s => {
-            const isSelected = selectedSensorId && selectedSensorId === s.id;
+        const isSelected = selectedSensorId && selectedSensorId === s.id;
+        const coverageRadius = s.coverageRadius ?? DEFAULT_COVERAGE_RADIUS;
+
+        // Coverage zone — translucent circle in real-world metres
+        L.circle([s.position.latitude, s.position.longitude], {
+          radius: coverageRadius,
+          color: isSelected ? '#0ea5e9' : '#059669',
+          weight: 1.5,
+          opacity: 0.5,
+          fillColor: isSelected ? '#0ea5e9' : '#059669',
+          fillOpacity: 0.12,
+          interactive: false
+        }).addTo(map);
+
+        // Marker — smaller pin on top of the zone
         const m = L.circleMarker([s.position.latitude, s.position.longitude], {
-               radius: isSelected ? 13 : 10,
+          radius: isSelected ? 8 : 6,
           color: '#ffffff',
-               weight: isSelected ? 3 : 2,
-               fillColor: isSelected ? '#0ea5e9' : '#059669',
+          weight: isSelected ? 3 : 2,
+          fillColor: isSelected ? '#0ea5e9' : '#059669',
           fillOpacity: 1
         }).addTo(map);
-        m.bindTooltip(s.name, { direction: 'top', offset: [0, -12] });
+        m.bindTooltip(s.name, { direction: 'top', offset: [0, -10] });
         m.on('click', () => {
           window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'select', id: s.id }));
         });
         markers[s.id] = m;
 
-            if (isSelected) {
-               m.openTooltip();
-            }
+        if (isSelected) {
+          m.openTooltip();
+        }
       });
 
       map.on('click', (e) => {
@@ -98,6 +115,8 @@ export function KingdomMap({
    sensors,
    center,
    selectedSensorId,
+   containerStyle,
+   mapHeight,
    onSelectSensor,
    onAddPoint
 }: KingdomMapProps) {
@@ -125,7 +144,8 @@ export function KingdomMap({
       <View
          style={[
             styles.card,
-            { backgroundColor: colors.background, borderColor: colors.border }
+            { backgroundColor: colors.background, borderColor: colors.border },
+            containerStyle
          ]}
          // Capture touch events so parent ScrollView doesn't steal gestures
          onStartShouldSetResponder={() => true}
@@ -135,7 +155,10 @@ export function KingdomMap({
          <WebView
             originWhitelist={['*']}
             source={{ html }}
-            style={styles.map}
+            style={[
+               styles.map,
+               mapHeight != null ? { height: mapHeight } : undefined
+            ]}
             onMessage={handleMessage}
             javaScriptEnabled
             domStorageEnabled

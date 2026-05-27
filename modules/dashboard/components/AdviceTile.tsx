@@ -1,112 +1,77 @@
 import { Sparkles } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import type { AdviceBean } from '../beans/Advice';
 
-interface AdviceTileProps {
-   advice: AdviceBean;
-}
-
-export function AdviceTile({ advice }: AdviceTileProps) {
+export function AdviceTile() {
    return (
-      <LinearGradient
-         colors={['#ecfdf5', '#d1fae5']}
-         start={{ x: 0, y: 0 }}
-         end={{ x: 1, y: 0 }}
-         style={styles.card}
-      >
-         <View style={styles.contentRow}>
-            <View style={styles.iconWrapper}>
-               <LinearGradient
-                  colors={['#10b981', '#0f766e']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.iconContainer}
-               >
-                  <Sparkles size={20} color="#ffffff" />
-               </LinearGradient>
+      <View style={styles.card}>
+         <View style={styles.header}>
+            <View style={styles.iconContainer}>
+               <Sparkles size={20} color="#059669" />
             </View>
-
-            <View style={styles.mainContent}>
-               <Text style={styles.title}>{advice.title}</Text>
-               <View style={styles.list}>
-                  {advice.items.map(item => (
-                     <View key={item} style={styles.listItem}>
-                        <View style={styles.bullet} />
-                        <Text style={styles.itemText}>{item}</Text>
-                     </View>
-                  ))}
+            <View style={styles.headerText}>
+               <Text style={styles.title}>Recommandations intelligentes</Text>
+               <View style={styles.badge}>
+                  <Text style={styles.badgeText}>Bientôt disponible</Text>
                </View>
             </View>
          </View>
-      </LinearGradient>
+
+         <Text style={styles.description}>
+            Des recommandations personnalisées basées sur les données de vos
+            capteurs — arrosage, fertilisation, pH — générées automatiquement
+            pour chaque type de plantation.
+         </Text>
+      </View>
    );
 }
 
 const styles = StyleSheet.create({
    card: {
-      position: 'relative',
-      overflow: 'hidden',
-      padding: 20,
       borderRadius: 16,
       borderWidth: 1,
-      borderColor: '#c7f9df',
-      shadowColor: '#0f172a',
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.08,
-      shadowRadius: 14,
-      elevation: 4
-   },
-   contentRow: {
-      zIndex: 1,
-      flexDirection: 'row',
-      alignItems: 'flex-start',
+      borderColor: '#d1fae5',
+      borderStyle: 'dashed',
+      backgroundColor: '#f0fdf4',
+      padding: 18,
       gap: 12
    },
-   iconWrapper: {
-      shadowColor: '#10b981',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: 0.28,
-      shadowRadius: 10,
-      elevation: 5,
-      borderRadius: 16
+   header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12
    },
    iconContainer: {
-      width: 44,
-      height: 44,
-      borderRadius: 14,
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: '#d1fae5',
       alignItems: 'center',
       justifyContent: 'center'
    },
-   mainContent: {
-      flex: 1
+   headerText: {
+      flex: 1,
+      gap: 4
    },
    title: {
-      color: '#064e3b',
-      fontSize: 18,
+      fontSize: 15,
       fontWeight: '700',
-      marginBottom: 12
+      color: '#064e3b'
    },
-   list: {
-      gap: 10
+   badge: {
+      alignSelf: 'flex-start',
+      backgroundColor: '#059669',
+      borderRadius: 20,
+      paddingHorizontal: 8,
+      paddingVertical: 2
    },
-   listItem: {
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      gap: 10
+   badgeText: {
+      color: 'white',
+      fontSize: 11,
+      fontWeight: '600'
    },
-   bullet: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: '#10b981',
-      marginTop: 8,
-      flexShrink: 0
-   },
-   itemText: {
-      flex: 1,
-      color: '#44403c',
-      fontSize: 14,
-      lineHeight: 20
+   description: {
+      fontSize: 13,
+      color: '#6b7280',
+      lineHeight: 19
    }
 });

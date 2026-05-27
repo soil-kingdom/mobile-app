@@ -239,7 +239,7 @@ export default function Profile() {
                   </View>
                </View>
 
-               <ProfileSection title="Notifications">
+               {/* <ProfileSection title="Notifications">
                   <View
                      style={[
                         styles.card,
@@ -305,7 +305,7 @@ export default function Profile() {
                         />
                      </View>
                   </View>
-               </ProfileSection>
+               </ProfileSection> */}
 
                <ProfileSection title="Parametres">
                   <View
@@ -404,13 +404,6 @@ export default function Profile() {
                editable={false}
                helperText="L'email ne peut pas etre modifie"
                keyboardType="email-address"
-            />
-            <ProfileField
-               label="Telephone"
-               value={phone}
-               onChangeText={setPhone}
-               placeholder="+33 6 12 34 56 78"
-               keyboardType="phone-pad"
             />
             <View style={styles.dialogActions}>
                <ProfileOutlineButton

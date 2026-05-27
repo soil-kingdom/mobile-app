@@ -3,16 +3,13 @@ import {
    Check,
    ChevronLeft,
    Loader2,
-   Map,
    MapPin,
-   Navigation,
    Sprout,
    Tag
 } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
    ActivityIndicator,
-   GestureResponderEvent,
    Pressable,
    ScrollView,
    StyleSheet,
@@ -21,6 +18,8 @@ import {
    View
 } from 'react-native';
 
+import { KingdomMap } from '@/modules/kingdom/components/Map';
+import { MapSearchBar } from '@/modules/shared/MapSearchBar';
 import { useThemeColors } from '@/theme';
 import {
    getPlantations,
@@ -30,10 +29,6 @@ import {
    type PlantationDto
 } from '../core/nodeApi';
 import type { HubDetailSensor } from '../HubDetailScreen';
-
-// lat/lng range visible in the interactive map (~100m)
-const MAP_LAT_RANGE = 0.001;
-const MAP_LNG_RANGE = 0.001;
 
 interface SensorEditScreenProps {
    sensor: HubDetailSensor;
@@ -55,6 +50,11 @@ export function SensorEditScreen({
    >(sensor.plantationId ?? null);
    const [latitude, setLatitude] = useState(sensor.position.latitude);
    const [longitude, setLongitude] = useState(sensor.position.longitude);
+   // Separate state for the map marker so typing in text inputs doesn't reload the map
+   const [mapMarkerPos, setMapMarkerPos] = useState({
+      latitude: sensor.position.latitude,
+      longitude: sensor.position.longitude
+   });
    const [submitting, setSubmitting] = useState(false);
    const [error, setError] = useState<string | null>(null);
 
@@ -64,45 +64,30 @@ export function SensorEditScreen({
          .catch(() => {});
    }, []);
 
-   // map area dimensions measured on layout
-   const [mapSize, setMapSize] = useState({ width: 1, height: 1 });
-
    const canSave = sensorName.trim().length > 0 && !submitting;
 
-   // Convert touch coordinates inside the map view to lat/lng
-   const handleMapPress = (e: GestureResponderEvent) => {
-      const { locationX, locationY } = e.nativeEvent;
-      const baseLat = sensor.position.latitude || 48.8566;
-      const baseLng = sensor.position.longitude || 2.3522;
-      const newLat =
-         baseLat + (0.5 - locationY / mapSize.height) * MAP_LAT_RANGE;
-      const newLng =
-         baseLng + (locationX / mapSize.width - 0.5) * MAP_LNG_RANGE;
-      setLatitude(parseFloat(newLat.toFixed(6)));
-      setLongitude(parseFloat(newLng.toFixed(6)));
-   };
+   const [mapCenter, setMapCenter] = useState({
+      latitude: sensor.position.latitude || 48.8566,
+      longitude: sensor.position.longitude || 2.3522
+   });
 
-   // Marker position as % inside the map (clamped 0–100)
-   const markerLeft = Math.min(
-      100,
-      Math.max(
-         0,
-         50 +
-            ((longitude - (sensor.position.longitude || 2.3522)) /
-               MAP_LNG_RANGE) *
-               100
-      )
+   const mapSensors = useMemo(
+      () => [
+         {
+            id: sensor.id,
+            name: sensor.name,
+            position: mapMarkerPos,
+            plantType: sensor.plantType
+         }
+      ],
+      [sensor.id, sensor.name, sensor.plantType, mapMarkerPos]
    );
-   const markerTop = Math.min(
-      100,
-      Math.max(
-         0,
-         50 -
-            ((latitude - (sensor.position.latitude || 48.8566)) /
-               MAP_LAT_RANGE) *
-               100
-      )
-   );
+
+   const handleMapPoint = (pos: { latitude: number; longitude: number }) => {
+      setMapMarkerPos(pos);
+      setLatitude(parseFloat(pos.latitude.toFixed(6)));
+      setLongitude(parseFloat(pos.longitude.toFixed(6)));
+   };
 
    const handleSave = async () => {
       if (!canSave) return;
@@ -153,8 +138,6 @@ export function SensorEditScreen({
       >
          {/* Header */}
          <View style={styles.header}>
-            <View style={styles.headerBubble1} />
-            <View style={styles.headerBubble2} />
             <Pressable
                onPress={onBack}
                disabled={submitting}
@@ -263,130 +246,85 @@ export function SensorEditScreen({
                <View style={styles.labelRow}>
                   <MapPin size={14} color="#10b981" />
                   <Text style={[styles.label, { color: colors.textPrimary }]}>
-                     Position du capteur *
+                     Position du capteur
                   </Text>
                </View>
 
-               <View
-                  style={[
-                     styles.mapHint,
-                     {
-                        borderColor: '#3b82f6',
-                        backgroundColor: colors.background
-                     }
-                  ]}
-               >
-                  <Text style={styles.mapHintText}>
-                     Appuyez sur la zone ci-dessous pour placer le capteur
+               <Text style={[styles.mapHint, { color: '#1e40af' }]}>
+                  Appuyez sur la carte pour repositionner le capteur
+               </Text>
+            </View>
+         </View>
+
+         {/* Search bar */}
+         <MapSearchBar onSearch={setMapCenter} disabled={submitting} />
+
+         {/* Leaflet map — outside the card to span full width */}
+         <KingdomMap
+            sensors={mapSensors}
+            center={mapCenter}
+            isAddMode
+            onAddPoint={handleMapPoint}
+            mapHeight={280}
+            containerStyle={{ marginHorizontal: 16, marginTop: 0 }}
+         />
+
+         {/* Lat / Lng text inputs */}
+         <View
+            style={[
+               styles.card,
+               {
+                  backgroundColor: colors.background,
+                  borderColor: colors.border
+               }
+            ]}
+         >
+            <View style={styles.coordsRow}>
+               <View style={styles.coordField}>
+                  <Text
+                     style={[styles.coordLabel, { color: colors.textMuted }]}
+                  >
+                     Latitude
                   </Text>
-               </View>
-
-               {/* Interactive map */}
-               <Pressable
-                  onPress={handleMapPress}
-                  onLayout={e =>
-                     setMapSize({
-                        width: e.nativeEvent.layout.width,
-                        height: e.nativeEvent.layout.height
-                     })
-                  }
-                  style={styles.mapArea}
-               >
-                  {/* Grid lines */}
-                  {[...Array(10)].map((_, i) => (
-                     <View
-                        key={`h${i}`}
-                        style={[styles.gridLineH, { top: `${i * 10}%` as any }]}
-                     />
-                  ))}
-                  {[...Array(10)].map((_, i) => (
-                     <View
-                        key={`v${i}`}
-                        style={[
-                           styles.gridLineV,
-                           { left: `${i * 10}%` as any }
-                        ]}
-                     />
-                  ))}
-
-                  {/* Center icon */}
-                  <View style={styles.mapCenterIcon} pointerEvents="none">
-                     <Map size={48} color="#10b98130" />
-                  </View>
-
-                  {/* Compass */}
-                  <View style={styles.compassBadge} pointerEvents="none">
-                     <Navigation size={18} color="#10b981" />
-                  </View>
-
-                  {/* Marker */}
-                  <View
+                  <TextInput
+                     value={String(latitude.toFixed(6))}
+                     onChangeText={v => setLatitude(parseFloat(v) || latitude)}
+                     keyboardType="numeric"
+                     editable={!submitting}
                      style={[
-                        styles.marker,
+                        styles.input,
+                        styles.monoInput,
                         {
-                           left: `${markerLeft}%` as any,
-                           top: `${markerTop}%` as any
+                           borderColor: colors.border,
+                           color: colors.textPrimary,
+                           backgroundColor: colors.background
                         }
                      ]}
-                     pointerEvents="none"
+                  />
+               </View>
+               <View style={styles.coordField}>
+                  <Text
+                     style={[styles.coordLabel, { color: colors.textMuted }]}
                   >
-                     <View style={styles.markerDot}>
-                        <MapPin size={14} color="white" />
-                     </View>
-                     <Text style={styles.markerLabel}>Capteur</Text>
-                  </View>
-               </Pressable>
-
-               {/* Lat / Lng inputs */}
-               <View style={styles.coordsRow}>
-                  <View style={styles.coordField}>
-                     <Text
-                        style={[styles.coordLabel, { color: colors.textMuted }]}
-                     >
-                        Latitude
-                     </Text>
-                     <TextInput
-                        value={String(latitude.toFixed(6))}
-                        onChangeText={v =>
-                           setLatitude(parseFloat(v) || latitude)
+                     Longitude
+                  </Text>
+                  <TextInput
+                     value={String(longitude.toFixed(6))}
+                     onChangeText={v =>
+                        setLongitude(parseFloat(v) || longitude)
+                     }
+                     keyboardType="numeric"
+                     editable={!submitting}
+                     style={[
+                        styles.input,
+                        styles.monoInput,
+                        {
+                           borderColor: colors.border,
+                           color: colors.textPrimary,
+                           backgroundColor: colors.background
                         }
-                        keyboardType="numeric"
-                        editable={!submitting}
-                        style={[
-                           styles.input,
-                           styles.monoInput,
-                           {
-                              borderColor: colors.border,
-                              color: colors.textPrimary,
-                              backgroundColor: colors.background
-                           }
-                        ]}
-                     />
-                  </View>
-                  <View style={styles.coordField}>
-                     <Text
-                        style={[styles.coordLabel, { color: colors.textMuted }]}
-                     >
-                        Longitude
-                     </Text>
-                     <TextInput
-                        value={String(longitude.toFixed(6))}
-                        onChangeText={v =>
-                           setLongitude(parseFloat(v) || longitude)
-                        }
-                        keyboardType="numeric"
-                        editable={!submitting}
-                        style={[
-                           styles.input,
-                           styles.monoInput,
-                           {
-                              borderColor: colors.border,
-                              color: colors.textPrimary,
-                              backgroundColor: colors.background
-                           }
-                        ]}
-                     />
-                  </View>
+                     ]}
+                  />
                </View>
             </View>
          </View>
@@ -455,24 +393,6 @@ const styles = StyleSheet.create({
       paddingBottom: 24,
       overflow: 'hidden'
    },
-   headerBubble1: {
-      position: 'absolute',
-      top: -60,
-      right: -60,
-      width: 180,
-      height: 180,
-      borderRadius: 90,
-      backgroundColor: 'rgba(255,255,255,0.1)'
-   },
-   headerBubble2: {
-      position: 'absolute',
-      bottom: -30,
-      left: -30,
-      width: 120,
-      height: 120,
-      borderRadius: 60,
-      backgroundColor: 'rgba(20,184,166,0.15)'
-   },
    backButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -507,7 +427,6 @@ const styles = StyleSheet.create({
       padding: 16,
       marginHorizontal: 16,
       gap: 16,
-      // glassmorphism-like shadow
       shadowColor: '#000',
       shadowOffset: { width: 0, height: 2 },
       shadowOpacity: 0.07,
@@ -541,90 +460,7 @@ const styles = StyleSheet.create({
    chipTextActive: { color: 'white', fontWeight: '600' },
 
    // Map hint
-   mapHint: {
-      borderWidth: 1,
-      borderRadius: 10,
-      paddingVertical: 10,
-      paddingHorizontal: 12,
-      marginBottom: 4
-   },
-   mapHintText: { fontSize: 13, color: '#1e40af' },
-
-   // Interactive map
-   mapArea: {
-      height: 260,
-      borderRadius: 12,
-      overflow: 'hidden',
-      borderWidth: 2,
-      borderColor: '#6ee7b7',
-      backgroundColor: '#ecfdf5',
-      marginBottom: 12
-   },
-   gridLineH: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      height: 1,
-      backgroundColor: '#10b98120'
-   },
-   gridLineV: {
-      position: 'absolute',
-      top: 0,
-      bottom: 0,
-      width: 1,
-      backgroundColor: '#10b98120'
-   },
-   mapCenterIcon: {
-      position: 'absolute',
-      top: '50%',
-      left: '50%',
-      marginTop: -24,
-      marginLeft: -24
-   },
-   compassBadge: {
-      position: 'absolute',
-      top: 10,
-      right: 10,
-      backgroundColor: 'rgba(255,255,255,0.9)',
-      borderRadius: 8,
-      padding: 6
-   },
-   marker: {
-      position: 'absolute',
-      alignItems: 'center',
-      marginLeft: -16,
-      marginTop: -42
-   },
-   markerDot: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      backgroundColor: '#059669',
-      borderWidth: 3,
-      borderColor: 'white',
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.3,
-      shadowRadius: 3,
-      elevation: 4
-   },
-   markerLabel: {
-      marginTop: 2,
-      backgroundColor: 'white',
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      borderRadius: 6,
-      fontSize: 10,
-      fontWeight: '600',
-      color: '#374151',
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.15,
-      shadowRadius: 2,
-      elevation: 2
-   },
+   mapHint: { fontSize: 13 },
 
    // Lat/Lng
    coordsRow: { flexDirection: 'row', gap: 12 },
